@@ -189,7 +189,6 @@
       "requestedExecutionLevel": "asInvoker",
       "legalTrademarks": "Icywall LockStep is a product of Icywall",
       "verifyUpdateCodeSignature": false,
-      "_verifyUpdateCodeSignature_note": "TODO: Set to true once a Windows Authenticode code-signing certificate is obtained",
       "signtoolOptions": {
         "publisherName": "Icywall"
       }
@@ -211,6 +210,12 @@
     },
     "portable": {
       "artifactName": "Icywall-LockStep-Portable-${version}.exe"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "birdhut69",
+      "repo": "LabMonitor-Beta",
+      "private": false
     }
   },
   "engines": {

@@ -1,3 +1,11 @@
+# CODE SIGNING: To enable signed builds, set these repository secrets:
+#   CSC_LINK: Base64-encoded .p12 certificate
+#   CSC_KEY_PASSWORD: Certificate password
+#   APPLE_ID: Apple Developer account email (macOS notarization)
+#   APPLE_ID_PASSWORD: App-specific password
+#   APPLE_TEAM_ID: Apple Developer Team ID
+# See docs/CODE_SIGNING.md for full instructions.
+
 name: CI
 
 on:

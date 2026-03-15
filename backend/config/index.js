@@ -168,6 +168,11 @@ module.exports = {
     password: process.env.REDIS_PASSWORD,
     db: parseIntValue(process.env.REDIS_DB, 0)
   },
+
+  // Sentry error tracking (optional)
+  sentry: {
+    dsn: process.env.SENTRY_DSN || null,
+  },
   
   // WebSocket/WebRTC Configuration
   websocket: {

@@ -106,6 +106,30 @@ class EmailService {
   }
 
   /**
+   * Send email with Bull queue retry (falls back to direct send if Redis unavailable)
+   */
+  async sendWithRetry({ to, subject, html, text, maxRetries = 3 }) {
+    try {
+      const { getQueue } = require('./queueService');
+      const emailQueue = getQueue('email-delivery');
+      await emailQueue.add(
+        { to, subject, html, text },
+        {
+          attempts: maxRetries,
+          backoff: { type: 'exponential', delay: 30000 },
+          removeOnComplete: 100,
+          removeOnFail: 500,
+        }
+      );
+      logger.info({ to, subject }, 'Email queued for delivery');
+      return { success: true, queued: true };
+    } catch (queueError) {
+      logger.warn('Email queue unavailable, sending directly');
+      return this.send({ to, subject, html, text });
+    }
+  }
+
+  /**
    * Send password reset email
    */
   async sendPasswordReset(email, resetToken, userName = '') {
@@ -549,5 +573,31 @@ class EmailService {
   }
 }
 
-// Export singleton instance
-module.exports = new EmailService();
+// Process queued emails when Redis is available
+const emailService = new EmailService();
+
+function initEmailQueueProcessor() {
+  try {
+    const { getQueue } = require('./queueService');
+    const emailQueue = getQueue('email-delivery');
+    emailQueue.process(async (job) => {
+      const { to, subject, html, text } = job.data;
+      const result = await emailService.send({ to, subject, html, text });
+      if (!result.success) throw new Error(result.error || 'Email send failed');
+      return result;
+    });
+    emailQueue.on('failed', (job, err) => {
+      logger.error({ jobId: job.id, to: job.data.to, error: err.message, attempt: job.attemptsMade }, 'Email delivery failed');
+    });
+    logger.info('Email queue processor initialized');
+  } catch (e) {
+    logger.warn('Email queue processor not started (Redis unavailable)');
+  }
+}
+
+// Start processor if email service is initialized
+if (emailService.initialized) {
+  initEmailQueueProcessor();
+}
+
+module.exports = emailService;

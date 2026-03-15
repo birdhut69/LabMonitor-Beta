@@ -203,7 +203,6 @@
       ],
       "requestedExecutionLevel": "asInvoker",
       "verifyUpdateCodeSignature": false,
-      "_verifyUpdateCodeSignature_note": "TODO: Set to true once a Windows Authenticode code-signing certificate is obtained",
       "legalTrademarks": "Icywall LockStep is a product of Icywall",
       "signtoolOptions": {
         "publisherName": "Icywall"

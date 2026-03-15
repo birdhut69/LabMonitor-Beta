@@ -42,10 +42,10 @@ const metrics = require('./utils/metrics');
 
 // Optional Sentry initialization (best-effort)
 try {
-  if (process.env.SENTRY_DSN) {
+  if (config.sentry.dsn) {
     try {
       const Sentry = require('@sentry/node');
-      Sentry.init({ dsn: process.env.SENTRY_DSN, environment: process.env.NODE_ENV || 'development' });
+      Sentry.init({ dsn: config.sentry.dsn, environment: config.env });
       app.use(Sentry.Handlers.requestHandler());
       logger.info('Sentry initialized');
     } catch (e) {
