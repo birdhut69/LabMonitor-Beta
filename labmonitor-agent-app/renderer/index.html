@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lockstep Agent</title>
+  <style>
+    :root {
+      --primary-color: #6366f1;
+      --primary-hover: #4f46e5;
+      --primary-light: #eef2ff;
+      --secondary-color: #8b5cf6;
+      --text-color: #1e293b;
+      --text-muted: #64748b;
+      --background-color: #f8fafc;
+      --card-background: #ffffff;
+      --success-color: #10b981;
+      --error-color: #ef4444;
+      --warning-color: #f59e0b;
+      --border-color: #e2e8f0;
+      --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+      --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+      --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Inter', sans-serif;
+      background: var(--background-color);
+      min-height: 100vh;
+      color: var(--text-color);
+      line-height: 1.6;
+    }
+
+    .app-wrapper {
+      min-height: 100vh;
+      background: linear-gradient(180deg, var(--primary-light) 0%, var(--background-color) 200px);
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 24px 20px;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 28px;
+      padding: 20px 0;
+    }
+
+    .header-logo {
+      width: 72px;
+      height: 72px;
+      background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+      border-radius: 20px;
+      margin: 0 auto 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      box-shadow: var(--shadow-lg), 0 0 0 4px rgba(99, 102, 241, 0.1);
+    }
+
+    .header h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--text-color);
+      margin-bottom: 4px;
+      letter-spacing: -0.5px;
+    }
+
+    .header p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    /* Connection Badge */
+    .connection-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 18px;
+      border-radius: 9999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-top: 16px;
+      transition: all 0.3s ease;
+    }
+
+    .connection-badge.online {
+      background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+      color: #065f46;
+      box-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
+    }
+
+    .connection-badge.offline {
+      background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+      color: #991b1b;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    .status-dot.online { background: var(--success-color); }
+    .status-dot.offline { background: var(--error-color); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(0.85); }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card-background);
+      padding: 24px;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      margin-bottom: 20px;
+      border: 1px solid var(--border-color);
+      transition: box-shadow 0.2s ease;
+    }
+
+    .card:hover {
+      box-shadow: var(--shadow-lg);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .card-header h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-color);
+    }
+
+    .card-header .icon {
+      font-size: 1.2rem;
+    }
+
+    /* Status Grid */
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .status-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .status-card {
+      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+      padding: 18px 12px;
+      border-radius: var(--radius-md);
+      text-align: center;
+      border: 1px solid var(--border-color);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .status-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .status-card .label {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+
+    .status-card .value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--primary-color);
+    }
+
+    /* Info Grid */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .info-grid { grid-template-columns: 1fr; }
+    }
+
+    .info-item {
+      background: #f8fafc;
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+    }
+
+    .info-item .label {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .info-item .value {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-color);
+      word-break: break-all;
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    }
+
+    /* Lock Overlay */
+    .locked-section {
+      position: relative;
+      min-height: 150px;
+    }
+
+    .lock-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(6px);
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 10;
+    }
+
+    .lock-overlay.hidden { display: none; }
+
+    .lock-overlay .lock-icon {
+      font-size: 2.5rem;
+      opacity: 0.6;
+    }
+
+    .lock-overlay .lock-text {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .lock-overlay .unlock-btn {
+      padding: 10px 24px;
+      background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+      color: white;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .lock-overlay .unlock-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-md);
+    }
+
+    /* Form Elements */
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: var(--text-color);
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 2px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      font-size: 0.95rem;
+      transition: all 0.2s ease;
+      background: #f8fafc;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+      background: white;
+    }
+
+    /* Buttons */
+    .button-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 11px 18px;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+      color: white;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: var(--text-color);
+    }
+
+    .btn-secondary:hover {
+      background: #cbd5e1;
+    }
+
+    .btn-danger {
+      background: var(--error-color);
+      color: white;
+    }
+
+    .btn-danger:hover {
+      background: #dc2626;
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    /* Divider */
+    .divider {
+      height: 1px;
+      background: var(--border-color);
+      margin: 24px 0;
+    }
+
+    /* Settings Grid */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+    }
+
+    @media (max-width: 600px) {
+      .settings-grid { grid-template-columns: 1fr; }
+    }
+
+    .settings-section h4 {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-color);
+    }
+
+    .settings-section p {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .version-badge {
+      margin-top: 14px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Alert */
+    #alert {
+      position: fixed;
+      right: 20px;
+      top: 20px;
+      z-index: 9999;
+      padding: 14px 20px;
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-lg);
+      font-weight: 500;
+      font-size: 0.9rem;
+      opacity: 0;
+      transform: translateX(100%);
+      transition: all 0.3s ease;
+      display: none;
+      max-width: 340px;
+    }
+
+    #alert.show {
+      display: flex;
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    #alert.success {
+      background: var(--success-color);
+      color: white;
+    }
+
+    #alert.error {
+      background: var(--error-color);
+      color: white;
+    }
+
+    /* Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(4px);
+      z-index: 10000;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-overlay.show { display: flex; }
+
+    .modal-content {
+      background: var(--card-background);
+      max-width: 380px;
+      width: 90%;
+      padding: 28px;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      animation: modalIn 0.2s ease-out forwards;
+    }
+
+    @keyframes modalIn {
+      from { transform: scale(0.95) translateY(-10px); opacity: 0; }
+      to { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    .modal-content h3 {
+      font-size: 1.2rem;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .modal-content p {
+      color: var(--text-muted);
+      margin-bottom: 20px;
+      font-size: 0.9rem;
+    }
+
+    .modal-content input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 2px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      font-size: 0.95rem;
+      margin-bottom: 12px;
+      transition: all 0.2s ease;
+    }
+
+    .modal-content input:focus {
+      outline: none;
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 8px;
+    }
+
+    /* Admin Message Modal */
+    .admin-message-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(4px);
+      z-index: 10001;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .admin-message-modal.show { display: flex; }
+
+    .admin-message-content {
+      background: var(--card-background);
+      max-width: 500px;
+      width: 90%;
+      max-height: 80vh;
+      padding: 28px;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      animation: modalIn 0.2s ease-out forwards;
+      overflow: auto;
+    }
+
+    .admin-message-content h3 {
+      font-size: 1.3rem;
+      margin-bottom: 16px;
+      color: var(--primary-color);
+    }
+
+    .admin-message-body {
+      background: #f8fafc;
+      padding: 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.95rem;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 300px;
+      overflow-y: auto;
+      border: 1px solid var(--border-color);
+    }
+    /* Password toggle button */
+    .input-with-toggle { position: relative; }
+    .input-with-toggle input { padding-right: 44px; }
+    .toggle-pass {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      font-size: 16px;
+      padding: 6px;
+    }
+    .sr-only {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+    }
+    /* Password strength */
+    .password-strength { margin-top: 6px; font-size: 0.85rem; display:flex; align-items:center; gap:8px; }
+    .strength-bar { flex:1; height:8px; background:#e6e6e6; border-radius:6px; overflow:hidden; }
+    .strength-fill { height:100%; width:0%; background:linear-gradient(90deg,#ef4444,#f59e0b,#10b981); transition:width .2s ease; }
+    .strength-text { min-width:90px; text-align:right; font-weight:600; color:var(--text-muted); }
+  </style>
+</head>
+<body>
+  <div class="app-wrapper">
+    <div class="container">
+      <!-- Header -->
+      <div class="header">
+        <img src="lockstep-logo.png" alt="Icywall LockStep" style="width:56px;height:56px;border-radius:12px;margin-bottom:8px;">
+        <h1>Icywall LockStep Agent</h1>
+        <p>Device Management & Monitoring — icywall.tech</p>
+        <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px;">
+          <div id="connection-status" class="connection-badge offline">
+            <span class="status-dot offline"></span>
+            <span>Connecting...</span>
+          </div>
+          <button id="logout-btn" onclick="window.electronAPI && window.electronAPI.logoutAdmin && window.electronAPI.logoutAdmin()" style="padding:6px 16px;border-radius:9999px;font-size:0.8rem;font-weight:600;cursor:pointer;border:2px solid #e2e8f0;background:#fff;color:#64748b;transition:all .2s;">🔒 Lock</button>
+        </div>
+      </div>
+
+      <!-- Alert Toast -->
+      <div id="alert"></div>
+
+      <!-- System Status Card -->
+      <div class="card">
+        <div class="card-header">
+          <h2><span class="icon">📊</span> System Status</h2>
+        </div>
+        <div class="status-grid">
+          <div class="status-card">
+            <div class="label">CPU</div>
+            <div class="value" id="cpu-value">--%</div>
+          </div>
+          <div class="status-card">
+            <div class="label">Memory</div>
+            <div class="value" id="memory-value">--%</div>
+          </div>
+          <div class="status-card">
+            <div class="label">Disk</div>
+            <div class="value" id="disk-value">--%</div>
+          </div>
+          <div class="status-card">
+            <div class="label">Processes</div>
+            <div class="value" id="processes-value">--</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Device & Connection Card (Password Protected) -->
+      <div class="card">
+        <div class="card-header">
+          <h2><span class="icon">🔐</span> Device & Connection</h2>
+          <span id="device-lock-status" style="font-size: 0.8rem; color: var(--text-muted);">🔒 Locked</span>
+        </div>
+        <div class="locked-section">
+          <div id="device-info-lock" class="lock-overlay">
+            <span class="lock-icon">🔒</span>
+            <span class="lock-text">Admin authentication required to view</span>
+            <button class="unlock-btn" id="unlock-device-info-btn">🔓 Unlock</button>
+          </div>
+          <div class="info-grid" id="device-info-content">
+            <div class="info-item">
+              <div class="label">Device ID</div>
+              <div class="value" id="device-id">••••••••</div>
+            </div>
+            <div class="info-item">
+              <div class="label">Hostname</div>
+              <div class="value" id="hostname">••••••••</div>
+            </div>
+            <div class="info-item">
+              <div class="label">Platform</div>
+              <div class="value" id="platform">••••••••</div>
+            </div>
+            <div class="info-item">
+              <div class="label">Backend URL</div>
+              <div class="value" id="backend-url-display">••••••••</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings & Management Card -->
+      <div class="card">
+        <div class="card-header">
+          <h2><span class="icon">⚙️</span> Settings & Management</h2>
+          <span id="settings-lock-status" style="font-size: 0.8rem; color: var(--text-muted);">🔒 Locked</span>
+        </div>
+        
+        <!-- Backend URL Section - Password Protected -->
+        <div class="locked-section" id="backend-url-section">
+          <div id="settings-lock" class="lock-overlay">
+            <span class="lock-icon">🔒</span>
+            <span class="lock-text">Admin authentication required to view/change Backend URL</span>
+            <button class="unlock-btn" id="unlock-settings-btn">🔓 Unlock</button>
+          </div>
+          <div id="settings-content">
+            <div class="form-group">
+              <label for="backend-url">Backend URL</label>
+              <input type="password" id="backend-url" placeholder="••••••••" autocomplete="off">
+              <button type="button" id="toggle-backend-url" class="btn btn-secondary" style="margin-top: 8px; padding: 6px 12px; font-size: 0.75rem;">👁️ Show</button>
+            </div>
+            
+            <div class="button-row">
+              <button class="btn btn-primary" id="save-btn">💾 Save & Connect</button>
+              <button class="btn btn-secondary" id="test-btn">🔍 Test</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="settings-grid">
+          <div class="settings-section">
+            <h4>🔧 Service</h4>
+            <p id="service-text">Checking status...</p>
+            <div class="button-row">
+              <button class="btn btn-secondary" id="install-service-btn">Install Service</button>
+              <button class="btn btn-danger" id="remove-service-btn" style="display:none;">Remove Service</button>
+            </div>
+          </div>
+          <div class="settings-section">
+            <h4>📱 Application</h4>
+            <div class="button-row">
+              <button class="btn btn-secondary" id="check-updates-btn">🔄 Update</button>
+              <button class="btn btn-secondary" id="restart-btn">🔁 Restart</button>
+              <button class="btn btn-secondary" id="view-logs-btn">📋 Logs</button>
+            </div>
+            <div id="app-version" class="version-badge">
+              <span>📦</span>
+              <span>Version: Loading...</span>
+            </div>
+          </div>
+          <div class="settings-section">
+            <h4>🔐 Security</h4>
+            <p>Manage admin password for agent protection</p>
+            <button class="btn btn-secondary" id="change-password-btn">🔑 Change Password</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Login Modal -->
+  <div id="admin-login-modal" class="modal-overlay">
+    <div class="modal-content">
+      <h3>🔐 Admin Login</h3>
+      <p>Enter the admin password to continue.</p>
+      <div class="input-with-toggle" style="margin-bottom:8px;">
+        <input id="admin-password-input" type="password" placeholder="Enter password" autocomplete="off">
+        <button class="toggle-pass" data-target="admin-password-input" aria-label="Show password" title="Show password">👁️</button>
+      </div>
+      <div id="admin-login-error" style="color: var(--error-color); font-size: 0.85rem; display: none; margin-bottom: 12px;"></div>
+      <div class="modal-actions">
+        <button id="admin-cancel-btn" class="btn btn-secondary">Cancel</button>
+        <button id="admin-login-btn" class="btn btn-primary">Login</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Change Password Modal -->
+  <div id="change-password-modal" class="modal-overlay">
+    <div class="modal-content">
+      <h3>🔑 Change Admin Password</h3>
+      <p>Enter your current password and choose a new one.</p>
+      <div class="input-with-toggle" style="margin-bottom:8px;">
+        <input id="current-password-input" type="password" placeholder="Current password" autocomplete="off">
+        <button class="toggle-pass" data-target="current-password-input" aria-label="Show password" title="Show password">👁️</button>
+      </div>
+      <div class="input-with-toggle" style="margin-bottom:8px;">
+        <input id="new-password-input" type="password" placeholder="New password (min 8 characters)" autocomplete="off">
+        <button class="toggle-pass" data-target="new-password-input" aria-pressed="false" aria-label="Show new password" title="Show new password">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M12 5C7 5 2.73 8.11 1 12c1.73 3.89 6 7 11 7s9.27-3.11 11-7c-1.73-3.89-6-7-11-7z" stroke="#374151" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="12" cy="12" r="3" stroke="#374151" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="sr-only">Show new password</span>
+        </button>
+      </div>
+      <div class="input-with-toggle">
+        <input id="confirm-new-password-input" type="password" placeholder="Confirm new password" autocomplete="off">
+        <button class="toggle-pass" data-target="confirm-new-password-input" aria-pressed="false" aria-label="Show confirm password" title="Show confirm password">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M12 5C7 5 2.73 8.11 1 12c1.73 3.89 6 7 11 7s9.27-3.11 11-7c-1.73-3.89-6-7-11-7z" stroke="#374151" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="12" cy="12" r="3" stroke="#374151" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="sr-only">Show confirm password</span>
+        </button>
+      </div>
+      <div id="password-strength" class="password-strength" aria-live="polite" style="display:none;">
+        <div class="strength-bar" aria-hidden="true"><div class="strength-fill" id="strength-fill"></div></div>
+        <div class="strength-text" id="strength-text">Weak</div>
+      </div>
+      <div id="change-password-error" style="color: var(--error-color); font-size: 0.85rem; display: none; margin-top: 8px;"></div>
+      <div id="change-password-success" style="color: var(--success-color); font-size: 0.85rem; display: none; margin-top: 8px;"></div>
+      <div class="modal-actions">
+        <button id="change-password-cancel-btn" class="btn btn-secondary">Cancel</button>
+        <button id="change-password-save-btn" class="btn btn-primary">Save Password</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Message Modal -->
+  <div id="admin-message-modal" class="admin-message-modal" aria-hidden="true">
+    <div class="admin-message-content">
+      <h3 id="admin-message-title">Message from Admin</h3>
+      <div id="admin-message-body" class="admin-message-body"></div>
+      <div class="modal-actions" style="margin-top: 20px;">
+        <button id="admin-copy-btn" class="btn btn-secondary">📋 Copy</button>
+        <button id="admin-close-btn" class="btn btn-primary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="socket.io.min.js"></script>
+  <script>
+    if (window.io) {
+      console.log('✅ socket.io loaded');
+    }
+  </script>
+  <script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "labmonitor-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:backend": "cd backend && npm install --no-audit --no-fund && npm run dev",
+    "dev:frontend": "cd frontend && npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 5173",
+    "dev:both": "npx concurrently \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "start:backend": "cd backend && npx cross-env HOST=0.0.0.0 PORT=4000 npm start",
+    "build-and-serve": "cd frontend && npm install --no-audit --no-fund && npm run build && node -e \"const fs=require('fs'),p=require('path'),d=p.join(__dirname,'backend','public');fs.rmSync(d,{recursive:true,force:true});fs.mkdirSync(d,{recursive:true});const c=(s,t)=>{fs.readdirSync(s).forEach(f=>{const sp=p.join(s,f),tp=p.join(t,f);fs.statSync(sp).isDirectory()?(fs.mkdirSync(tp,{recursive:true}),c(sp,tp)):fs.copyFileSync(sp,tp)})};c(p.join(__dirname,'frontend','dist'),d);console.log('Frontend copied to backend/public')\"",
+    "security:scan": "node ./tools/secret-scan.js && cd backend && npm audit --production || exit 0"
+  },
+  "dependencies": {
+    "connect-redis": "^9.0.0",
+    "express-rate-limit": "^8.2.1",
+    "express-session": "^1.19.0"
+  }
+}

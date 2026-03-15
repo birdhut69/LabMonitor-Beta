@@ -1,0 +1,76 @@
+
+  ===================================================
+       LabMonitor Server - Quick Setup Guide
+       OFFLINE / LAN-ONLY Installation
+  ===================================================
+
+  PREREQUISITES:
+    - Windows 10/11 or Windows Server 2019+
+    - Administrator privileges
+    - At least 4 GB RAM
+    - 10 GB free disk space
+    - Local network (LAN) — NO internet required
+
+  INSTALLATION (One-Click):
+    1. Double-click  INSTALL-SERVER.bat
+    2. Accept the Administrator prompt (UAC)
+    3. Wait for the installer to complete (~5-10 minutes)
+    4. The dashboard opens automatically in your browser
+
+    Alternative:
+    1. Right-click PowerShell > "Run as Administrator"
+    2. Run:  Set-ExecutionPolicy Bypass -Scope Process -Force
+    3. Run:  .\deploy\setup-labmonitor-offline.ps1
+
+  AFTER INSTALLATION:
+    Dashboard : http://<YOUR-LAN-IP>:4000
+    API       : http://<YOUR-LAN-IP>:4000/api
+    Login     : admin / admin  (change after first login!)
+
+  MANAGEMENT SCRIPTS (in C:\labmonitor\):
+    start.bat          Start all services
+    stop.bat           Stop all services
+    restart.bat        Restart all services
+    status.bat         Show PM2 process status
+    logs.bat           View live logs
+    health.bat         Run health check
+    open-dashboard.bat Open dashboard in browser
+    control-panel.bat  Interactive control panel
+
+  FOR AGENTS (Student PCs):
+    Option A: Manual
+      - Copy C:\labmonitor\agent-config\config.json
+        to each student PC at %ProgramData%\LabMonitor\config.json
+      - Install and start the LabMonitor Agent
+
+    Option B: Batch deploy
+      - Edit C:\labmonitor\agent-config\COMPUTERS.txt
+        (add one PC name/IP per line)
+      - Run  C:\labmonitor\agent-config\deploy-to-pcs.bat  as Admin
+
+  FEATURES (all work 100% offline):
+    - User authentication (local)
+    - Device monitoring & status
+    - Live screen viewing
+    - Teacher broadcast (WebRTC SFU)
+    - MCQ tests & grading
+    - Attendance tracking
+    - File distribution
+    - Real-time WebSocket updates
+    - Exam mode (lockdown)
+    - Device commands (shutdown, restart, lock, etc.)
+    - Activity logging
+
+  TROUBLESHOOTING:
+    - Run PowerShell / CMD as Administrator
+    - Check firewall: ports 4000, 4002 must be open (UDP 10000-10100 for SFU)
+    - Verify MongoDB: Get-Service MongoDB
+    - View logs:  pm2 logs
+    - Health check:  curl http://127.0.0.1:4000/api/health
+    - Full readiness: http://<YOUR-IP>:4000/health/ready
+
+  OFFLINE MODE:
+    This server runs 100% on the local network.
+    No internet connection is needed — ever.
+    All external services (STUN, analytics, email, AI) are disabled.
+

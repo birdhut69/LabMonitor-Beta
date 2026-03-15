@@ -1,0 +1,85 @@
+name: CI Signing (stubs)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  sign:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    env:
+      # electron-builder reads CSC_LINK and CSC_KEY_PASSWORD for signing
+      CSC_LINK: ${{ secrets.CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      WIN_PFX_B64: ${{ secrets.WIN_PFX_B64 }}
+      MAC_P12_B64: ${{ secrets.MAC_P12_B64 }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prepare signing credential (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Write-Host "Preparing Windows PFX from secret"
+          if ($env:WIN_PFX_B64 -and $env:WIN_PFX_B64 -ne '') {
+            $out = Join-Path $env:TEMP "win_sign.pfx"
+            [IO.File]::WriteAllBytes($out, [Convert]::FromBase64String($env:WIN_PFX_B64))
+            Write-Host "Wrote PFX to $out"
+            Add-Content -Path $env:GITHUB_ENV -Value "CSC_LINK=file://$out"
+          } else {
+            Write-Host "No WIN_PFX_B64 secret provided; ensure CSC_LINK is set in secrets or repository settings"
+          }
+
+      - name: Prepare signing credential (macOS)
+        if: runner.os == 'macos-latest'
+        run: |
+          echo "Preparing macOS signing identity from secret"
+          if [ ! -z "${{ secrets.MAC_P12_B64 }}" ]; then
+            OUT="$RUNNER_TEMP/mac_sign.p12"
+            echo "${{ secrets.MAC_P12_B64 }}" | base64 --decode > "$OUT"
+            echo "Wrote P12 to $OUT"
+            echo "CSC_LINK=file://$OUT" >> $GITHUB_ENV
+          else
+            echo "No MAC_P12_B64 secret provided; ensure CSC_LINK is set in secrets or repository settings"
+          fi
+
+      - name: Build (signed) using electron-builder
+        run: |
+          echo "Running electron-builder (it will pick up CSC_LINK/CSC_KEY_PASSWORD/APPLE_* env vars if configured)"
+          if [ "${{ matrix.os }}" = "macos-latest" ]; then
+            npx electron-builder --mac --x64 --arm64 --publish=never
+          elif [ "${{ matrix.os }}" = "windows-latest" ]; then
+            npx electron-builder --win --x64 --publish=never
+          else
+            npx electron-builder --linux --x64 --publish=never
+          fi
+
+      - name: Upload signed artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-artifacts-${{ matrix.os }}
+          path: dist/**
+
+    # Note: This workflow is a stub. To make it functional you must:
+    # 1) Store signing credentials in GitHub Secrets (CSC_LINK, CSC_KEY_PASSWORD for Windows/macOS,
+    #    or WIN_PFX_B64 for a base64-encoded PFX that you decode in the job).
+    # 2) For macOS notarization, provide APPLE_ID and APPLE_PASSWORD (app-specific password) as secrets.
+    # 3) Ensure your electron-builder config supports signing and notarization.

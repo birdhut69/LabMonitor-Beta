@@ -1,0 +1,17 @@
+[Unit]
+Description=LabMonitor Agent
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+EnvironmentFile=-/etc/default/labmonitor-agent
+ExecStart=/opt/labmonitor-agent-app/deploy/run-agent.sh
+Restart=always
+RestartSec=5
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

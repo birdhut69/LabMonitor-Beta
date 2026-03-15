@@ -1,0 +1,61 @@
+{
+  "_comment": "LabMonitor Agent Security Configuration",
+  "_description": "Modify these settings to control agent security features",
+  
+  "passwords": {
+    "_note": "Default password must be set on first run via the setup wizard. Never ship plaintext passwords.",
+    "requireAdminPassword": true,
+    "requireExitPassword": true,
+    "minPasswordLength": 8,
+    "lockoutAfterFailedAttempts": 5,
+    "lockoutDurationMinutes": 15
+  },
+  
+  "autoStart": {
+    "enabled": true,
+    "startHidden": true,
+    "startMinimized": true
+  },
+  
+  "closeProtection": {
+    "preventClose": true,
+    "preventTaskManager": true,
+    "preventForceQuit": true,
+    "blockAltF4": true,
+    "blockCmdQ": true
+  },
+  
+  "watchdog": {
+    "enabled": true,
+    "checkIntervalMs": 5000,
+    "maxRestartAttempts": 5
+  },
+  
+  "stealthMode": {
+    "enabled": false,
+    "unlockShortcut": "CommandOrControl+Alt+Shift+L",
+    "showNotification": true,
+    "notificationMessage": "This device is being monitored for educational purposes."
+  },
+  
+  "integrityChecks": {
+    "enableFileIntegrity": true,
+    "verifyCodeSignature": true,
+    "runtimeAttestationEnabled": true,
+    "attestationIntervalMs": 60000
+  },
+  
+  "antiTampering": {
+    "sendTamperAlerts": true,
+    "selfHealOnTamper": true,
+    "detectDebugger": true,
+    "blockDevTools": true
+  },
+  
+  "ui": {
+    "showTrayIcon": true,
+    "hideFromTaskbar": false,
+    "allowMinimize": true,
+    "allowHide": true
+  }
+}

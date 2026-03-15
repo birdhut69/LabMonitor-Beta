@@ -1,0 +1,65 @@
+name: CI Beta Build (unsigned)
+
+on:
+  push:
+    branches: [ "beta", "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-unsigned:
+    runs-on: ubuntu-latest
+
+    env:
+      # Disable runtime signature enforcement for beta artifacts
+      LABMONITOR_SKIP_SIGNATURE_ENFORCEMENT: 'true'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build unpacked (produce app.asar)
+        run: |
+          npx electron-builder --dir --x64 || true
+
+      - name: Compute ASAR SHA256 and attach
+        run: |
+          # If CI already has a script to compute and persist asar.sha256, run it
+          node scripts/write_asar_hash.js || echo "write_asar_hash skipped"
+
+      - name: Add skip_signature marker and include in package resources
+        run: |
+          mkdir -p build
+          echo "beta" > build/skip_signature
+          # Add build/skip_signature to package.json build.extraResources so electron-builder includes it
+          node -e "const fs=require('fs');const p=require('./package.json');p.build=p.build||{};p.build.extraResources=p.build.extraResources||[];if(!p.build.extraResources.includes('build/skip_signature'))p.build.extraResources.push('build/skip_signature');fs.writeFileSync('package.json',JSON.stringify(p,null,2));console.log('Added build/skip_signature to package.json.extraResources')"
+
+      - name: Package unsigned installers
+        run: |
+          echo "Packaging unsigned installers (no CSC_LINK provided)"
+          npx electron-builder --mac --win --linux --publish=never || true
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: beta-artifacts
+          path: dist/**
+
+      - name: Upload ASAR hash
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: asar-sha
+          path: build/asar.sha256
+
+    # Notes:
+    # - This workflow produces unsigned installers for beta testing.
+    # - It sets LABMONITOR_SKIP_SIGNATURE_ENFORCEMENT so test devices can skip signature checks.
+    # - Do NOT use these artifacts in production; switch to the signing workflow for releases.

@@ -1,0 +1,71 @@
+name: Package LabMonitor Agent
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      - name: Install dependencies
+        run: |
+          cd labmonitor-agent-app
+          npm ci
+      - name: Build Electron app
+        run: |
+          cd labmonitor-agent-app
+          if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then
+            npm run pack:linux
+          elif [ "${{ matrix.os }}" = "windows-latest" ]; then
+            npm run pack:win
+          else
+            npm run pack:mac
+          fi
+      - name: Normalize artifact into dist/
+        if: always()
+        run: |
+          set -e
+          cd labmonitor-agent-app
+          mkdir -p dist-normalized
+          # Linux: find AppImage
+          if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then
+            APPIMAGE=$(ls dist/*.AppImage 2>/dev/null || true)
+            if [ -n "$APPIMAGE" ]; then
+              cp "$APPIMAGE" dist-normalized/LabMonitorAgent
+              chmod +x dist-normalized/LabMonitorAgent
+            fi
+          fi
+          # macOS: copy binary from .app bundle
+          if [ "${{ matrix.os }}" = "macos-latest" ]; then
+            APPBUNDLE=$(ls dist/*.app 2>/dev/null || true)
+            if [ -n "$APPBUNDLE" ]; then
+              BINNAME=$(ls "$APPBUNDLE/Contents/MacOS" | head -n1)
+              cp "$APPBUNDLE/Contents/MacOS/$BINNAME" dist-normalized/LabMonitorAgent
+              chmod +x dist-normalized/LabMonitorAgent
+            fi
+          fi
+          # Windows: copy exe
+          if [ "${{ matrix.os }}" = "windows-latest" ]; then
+            ls dist/*.exe || true
+            EXE=$(powershell -Command "Get-ChildItem -Path dist -Filter '*.exe' | Select-Object -First 1 | ForEach-Object { $_.FullName }" )
+            if [ -n "$EXE" ]; then
+              # convert Windows path to Unix style
+              cp "$EXE" dist-normalized/LabMonitorAgent.exe || true
+            fi
+          fi
+      - name: Upload dist artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: labmonitor-agent-dist-${{ matrix.os }}
+          path: labmonitor-agent-app/dist-normalized/**

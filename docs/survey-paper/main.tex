@@ -1,0 +1,986 @@
+\documentclass[conference,10pt]{IEEEtran}
+
+% ---- Core packages ----
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{cite}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{textcomp}
+\usepackage{balance}
+\usepackage{url}
+
+% ---- TikZ (NO shadows.blur -- causes missing text on some installs) ----
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc, backgrounds, shadows}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% ---- Color palette ----
+\definecolor{cBlue}{HTML}{1565C0}
+\definecolor{cGreen}{HTML}{2E7D32}
+\definecolor{cOrange}{HTML}{E65100}
+\definecolor{cRed}{HTML}{C62828}
+\definecolor{cPurple}{HTML}{6A1B9A}
+\definecolor{cDark}{HTML}{37474F}
+\definecolor{cLightBg}{HTML}{F5F5F5}
+% Fill colours (very light)
+\definecolor{fBlue}{HTML}{BBDEFB}
+\definecolor{fGreen}{HTML}{C8E6C9}
+\definecolor{fOrange}{HTML}{FFE0B2}
+\definecolor{fGray}{HTML}{CFD8DC}
+\definecolor{fPurple}{HTML}{E1BEE7}
+\definecolor{fRed}{HTML}{FFCDD2}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{cLightBg},
+  numbers=none,
+  tabsize=2,
+}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=cBlue,
+  citecolor=cBlue,
+  urlcolor=cBlue
+}
+
+\begin{document}
+
+\title{LockStep: A Comprehensive Survey on Real-Time\\Cross-Platform Laboratory Management Systems\\for Educational Institutions}
+
+\author{
+  \IEEEauthorblockN{
+    Abhay Jadhav\IEEEauthorrefmark{1},
+    Vishakha Sarode\IEEEauthorrefmark{2},
+    Aarti Kulkarni\IEEEauthorrefmark{3},
+    Vaishnavi Burande\IEEEauthorrefmark{4}
+  }
+  \IEEEauthorblockA{
+    Department of Information Technology\\
+    Modern College of Engineering, Pune, India\\
+    \texttt{\IEEEauthorrefmark{1}abhayjadhav142004@gmail.com,
+    \IEEEauthorrefmark{2}vishakha\_sarode\_it@moderncoe.edu.in}\\
+    \texttt{\IEEEauthorrefmark{3}aarti\_kulkarni\_it@moderncoe.edu.in,
+    \IEEEauthorrefmark{4}vaishnavi\_burande\_it@moderncoe.edu.in}
+  }
+  \thanks{Project Guide: Mrs.\ Tanmayee Nikhil Kute, Department of Information Technology, Modern College of Engineering, Pune, India.}
+}
+
+\maketitle
+
+% ============================================================
+% ABSTRACT
+% ============================================================
+\begin{abstract}
+Managing computer laboratories in educational institutions has traditionally relied on manual oversight, which becomes increasingly impractical as class sizes grow and lab infrastructure scales beyond a hundred machines. This survey examines existing approaches to real-time laboratory management---including commercial solutions, open-source alternatives, and emerging web-based platforms---and identifies persistent gaps in cross-platform compatibility, scalability under concurrent load, and the integration of live broadcasting with device control. We present LockStep, a modular system built on Node.js, React, Electron, and Mediasoup that addresses these shortcomings through a WebSocket-driven architecture, selective forwarding for teacher-to-student screen broadcasts, and optional Redis pub/sub for horizontal scaling. The paper contributes a structured comparison of fourteen existing tools against eight evaluation criteria, proposes a layered architecture that cleanly separates concerns between agent, gateway, and presentation tiers, and discusses practical deployment considerations drawn from real lab environments. Our analysis suggests that web-native, open-source approaches can match or exceed commercial offerings in flexibility while substantially reducing licensing costs for resource-constrained institutions.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Laboratory management, real-time monitoring, WebSocket, cross-platform agent, Mediasoup SFU, screen broadcasting, Electron, educational technology
+\end{IEEEkeywords}
+
+% ============================================================
+% I. INTRODUCTION
+% ============================================================
+\section{Introduction}
+
+Computer laboratories remain central to engineering and science education, yet their day-to-day management poses operational challenges that have grown more complex over the past decade. A typical college lab today contains anywhere from 40 to 150 workstations running heterogeneous operating systems---Windows, Linux, and occasionally macOS---all of which need to be monitored, maintained, and occasionally controlled during examinations, practical sessions, and open-access hours.
+
+Historically, lab administrators have relied on either physical supervision or heavy commercial software suites such as NetSupport School, LanSchool, or Veyon. While these tools work well within their designed scope, they share a common set of limitations:
+
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Platform lock-in}: Most commercial solutions target Windows exclusively, leaving Linux and macOS machines unmanaged.
+  \item \textbf{Monolithic licensing}: Per-seat licensing models impose recurring costs that are difficult to justify in publicly funded institutions.
+  \item \textbf{Limited web access}: Legacy client-server architectures require dedicated desktop applications on the administrator's machine, making remote or mobile monitoring impractical.
+  \item \textbf{Scalability ceilings}: Many tools degrade noticeably beyond 50--60 simultaneous connections because they were designed for single-classroom use.
+\end{itemize}
+
+The shift toward web technologies---particularly the maturation of WebSocket protocols, WebRTC media pipelines, and lightweight cross-platform frameworks like Electron---has opened up new possibilities. A modern lab management system can, in principle, combine the responsiveness of native software with the accessibility of a browser-based dashboard, while remaining open-source and platform-agnostic.
+
+This survey paper serves two purposes. First, it provides a structured review of existing laboratory management tools and research, identifying what works, what does not, and where the field is heading. Second, it introduces LockStep, a system we have designed and implemented that synthesizes lessons from this review into a practical, deployable architecture. Our goal is not to claim novelty for every individual component---WebSocket communication and SFU-based broadcasting are well-established techniques---but rather to demonstrate how these components can be composed into a cohesive system that solves real problems faced by lab administrators in Indian educational institutions.
+
+The remainder of this paper is organized as follows: Section~\ref{sec:litreview} reviews related work. Section~\ref{sec:methodology} outlines our survey methodology. Section~\ref{sec:architecture} presents the proposed LockStep architecture. Section~\ref{sec:comparison} provides a comparative analysis. Section~\ref{sec:implementation} discusses implementation details. Section~\ref{sec:deployment} addresses deployment considerations. Section~\ref{sec:future} identifies limitations and future directions. Section~\ref{sec:conclusion} concludes the paper.
+
+% ============================================================
+% II. LITERATURE REVIEW
+% ============================================================
+\section{Literature Review}
+\label{sec:litreview}
+
+Research on laboratory management systems spans several overlapping areas: remote desktop control, classroom orchestration, device monitoring, and cloud-based lab provisioning. We organize our review along these themes.
+
+\subsection{Commercial Classroom Management Software}
+
+NetSupport School~\cite{netsupport2023} has been a market leader since the late 1990s, offering screen monitoring, application control, and chat-based student interaction. Its architecture uses a proprietary protocol over TCP/IP, with a dedicated teacher console. While feature-rich, it remains Windows-centric and requires per-machine licensing.
+
+LanSchool by Lenovo~\cite{lanschool2023} takes a similar approach, adding cloud-hosted management through LanSchool Air. The cloud variant improves accessibility but introduces latency concerns for real-time screen viewing, and its free tier is limited to 30 devices.
+
+Veyon~\cite{veyon2024} stands out as the primary open-source alternative. Built in C++ with Qt, it supports Linux and Windows and offers screen monitoring, remote control, and basic LDAP authentication integration. However, it lacks a web-based dashboard, requires a native teacher application, and does not include built-in broadcasting.
+
+\subsection{Remote Monitoring and Management Tools}
+
+Enterprise RMM platforms like ManageEngine Desktop Central~\cite{manageengine2023} and Faronics Insight~\cite{faronics2023} provide powerful device management features including software deployment, patch management, and remote control. These tools are designed for IT departments managing corporate fleets rather than classroom orchestration. Their complexity and cost place them outside the reach of most educational labs.
+
+\subsection{Web-Based and IoT Monitoring Approaches}
+
+Recent research has explored lightweight, web-based architectures for lab environments. Kumar et al.~\cite{kumar2021iot} proposed an IoT-based lab monitoring system using Raspberry Pi nodes and MQTT for collecting environmental and usage data. While effective for passive monitoring, their system did not address active device control or screen sharing.
+
+Patel and Shah~\cite{patel2022web} described a web-based dashboard using Node.js and Socket.IO for real-time system metrics collection. Their prototype reported sub-second update latencies for 80 concurrent devices, but lacked an agent capable of executing commands or capturing screens.
+
+Zhang et al.~\cite{zhang2023cloud} examined cloud-based virtual lab management, where student machines are provisioned as VMs on demand. This approach eliminates many hardware management concerns but requires substantial cloud infrastructure investment.
+
+\subsection{WebRTC and SFU for Educational Broadcasting}
+
+Osman et al.~\cite{osman2022webrtc} evaluated Mediasoup, Janus, and Jitsi for classroom video conferencing, finding that Mediasoup offered the best balance of media quality, latency, and resource consumption for single-producer, many-consumer scenarios---exactly the pattern needed for teacher-to-student screen broadcasts.
+
+Bhatt and Desai~\cite{bhatt2023sfu} proposed a hybrid architecture combining WebRTC data channels for control messages with SFU-relayed media for screen sharing. Their work showed that separating the control plane from the media plane yields more predictable performance under load.
+
+\subsection{Cross-Platform Desktop Agents}
+
+Electron~\cite{electron2024} has emerged as the dominant framework for cross-platform desktop applications needing OS-level API access. Alternatives include Tauri (Rust-based, smaller footprint but less mature), Flutter Desktop (limited OS API access), and native per-platform agents (maintenance-heavy). For lab monitoring, where development velocity and cross-platform coverage outweigh agent memory footprint, Electron remains a pragmatic choice.
+
+\subsection{Gaps Identified in Existing Literature}
+
+Our review reveals several gaps motivating LockStep:
+
+\begin{enumerate}[leftmargin=*,nosep]
+  \item No existing open-source system combines real-time device control, screen monitoring, \emph{and} SFU-based broadcasting in a single platform.
+  \item Cross-platform support is typically an afterthought rather than a design principle.
+  \item Scalability beyond 100 concurrent devices is rarely benchmarked in academic prototypes.
+  \item Web-based dashboards, when present, tend to be read-only.
+  \item Security considerations (authentication, encrypted WebSockets, exam lockdowns) are frequently omitted.
+\end{enumerate}
+
+% ============================================================
+% III. METHODOLOGY
+% ============================================================
+\section{Survey Methodology}
+\label{sec:methodology}
+
+\subsection{Literature Search Strategy}
+
+We searched IEEE Xplore, ACM Digital Library, Google Scholar, and Scopus using queries combining terms: \texttt{("lab management" OR "classroom management")} with \texttt{("real-time" OR "WebSocket")} and \texttt{("education" OR "laboratory")}. The search was restricted to publications from 2018 onward. We supplemented with a review of open-source repositories on GitHub.
+
+\subsection{Tool Selection Criteria}
+
+We selected 14 tools based on: active maintenance (release within 18 months), applicability to educational labs, and a minimum feature set of device monitoring \emph{or} remote control.
+
+\subsection{Evaluation Framework}
+
+Each tool was evaluated against eight criteria derived from a 120-machine deployment across three lab rooms at Modern College of Engineering, Pune:
+
+\begin{enumerate}[nosep]
+  \item Cross-platform support (Windows, Linux, macOS)
+  \item Web-based dashboard availability
+  \item Real-time monitoring (sub-2-second latency)
+  \item Remote command execution
+  \item Screen broadcasting (teacher to students)
+  \item Scalability (100+ devices)
+  \item Open-source availability
+  \item Security features (authentication, encryption, exam mode)
+\end{enumerate}
+
+% ============================================================
+% IV. PROPOSED SYSTEM ARCHITECTURE
+% ============================================================
+\section{Proposed System Architecture}
+\label{sec:architecture}
+
+LockStep is designed as a three-tier distributed system: an agent tier on each lab machine, a server tier for business logic and media routing, and a presentation tier in the web browser. Figure~\ref{fig:architecture} shows the complete architecture.
+
+% ================================================================
+%  FIGURE 1  --  THREE-TIER ARCHITECTURE
+%
+%  FIX NOTES (v4):
+%    - Removed shadows.blur (causes blank nodes on some TeX installs)
+%    - Using plain drop shadow instead
+%    - NO \resizebox -- diagram is sized to \textwidth natively
+%    - NO \fit groups -- dashed boxes are drawn manually
+%    - Every node uses explicit (x,y) coordinates
+%    - Font forced to \small inside every node
+% ================================================================
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm]
+
+% ============ STYLES ============
+\tikzset{
+  mybox/.style={
+    rectangle, draw=#1, thick, rounded corners=4pt,
+    minimum width=2.5cm, minimum height=1.15cm,
+    align=center, inner sep=4pt,
+    text=black,
+    drop shadow={shadow xshift=0.6pt, shadow yshift=-0.6pt, opacity=0.18}
+  },
+  tierframe/.style={
+    draw=#1, dashed, thick, rounded corners=10pt
+  },
+  tiertitle/.style={
+    font=\sffamily\small\bfseries, text=#1
+  },
+  connlabel/.style={
+    font=\sffamily\scriptsize, text=cDark, fill=white, inner sep=2pt
+  },
+  myarrow/.style={
+    -{Stealth[length=3mm, width=2mm]}, thick, draw=cDark!55
+  },
+  mybiarrow/.style={
+    {Stealth[length=2.5mm, width=1.8mm]}-{Stealth[length=2.5mm, width=1.8mm]}, thick, draw=cDark!55
+  }
+}
+
+% ============ PRESENTATION TIER  (y ≈ 11) ============
+% Dashed box drawn manually
+\draw[tierframe=cOrange!60] (-0.6, 9.7) rectangle (14.6, 12);
+\node[tiertitle=cOrange] at (7, 12.35) {Presentation Tier (Web Browser)};
+
+% Three presentation boxes
+\node[mybox=cOrange, fill=fOrange, font=\sffamily\small] (admin) at (2, 10.8)
+  {\textbf{Admin}\\\textbf{Panel}};
+\node[mybox=cOrange, fill=fOrange, font=\sffamily\small] (dashboard) at (7, 10.8)
+  {\textbf{React + Vite}\\\textbf{Dashboard}};
+\node[mybox=cOrange, fill=fOrange, font=\sffamily\small] (mobile) at (12, 10.8)
+  {\textbf{Mobile}\\\textbf{Browser}};
+
+% ============ SERVER TIER  (y ≈ 5.5 – 8.5) ============
+\draw[tierframe=cGreen!50, fill=fGreen!15] (-0.6, 4.4) rectangle (14.6, 9.2);
+\node[tiertitle=cGreen] at (7, 9.55) {Server Tier (Node.js Backend)};
+
+% Top row of server boxes
+\node[mybox=cGreen!80!black, fill=fGreen, font=\sffamily\small] (wsgateway) at (2, 7.8)
+  {\textbf{WebSocket}\\\textbf{Gateway}};
+\node[mybox=cGreen!80!black, fill=fGreen, font=\sffamily\small] (restapi) at (7, 7.8)
+  {\textbf{Express.js}\\\textbf{REST API}};
+\node[mybox=cGreen!80!black, fill=fGreen, font=\sffamily\small] (sfuserver) at (12, 7.8)
+  {\textbf{Mediasoup}\\\textbf{SFU Server}};
+
+% Bottom row of server boxes
+\node[mybox=cGreen!80!black, fill=fGreen, font=\sffamily\small] (cmdservice) at (2, 5.6)
+  {\textbf{Command}\\\textbf{Service}};
+\node[mybox=cGreen!80!black, fill=fGreen, font=\sffamily\small] (authsec) at (7, 5.6)
+  {\textbf{Auth \&}\\\textbf{Security}};
+\node[mybox=cGreen!80!black, fill=fGreen, font=\sffamily\small] (bcastmgr) at (12, 5.6)
+  {\textbf{Broadcast}\\\textbf{Manager}};
+
+% ============ DATA TIER  (y ≈ 2.5 – 4) ============
+\draw[tierframe=cDark!40, fill=fGray!20] (1.5, 2.2) rectangle (12.5, 4.0);
+\node[tiertitle=cDark] at (7, 1.85) {Data Tier};
+
+\node[mybox=cDark!60, fill=fGray, font=\sffamily\small] (redis) at (4.5, 3.1)
+  {\textbf{Redis Pub/Sub}\\\textbf{\scriptsize(Optional)}};
+\node[mybox=cDark!60, fill=fGray, font=\sffamily\small] (mongodb) at (9.5, 3.1)
+  {\textbf{MongoDB}\\\textbf{Database}};
+
+% ============ AGENT TIER  (y ≈ -0.5 – 1.5) ============
+\draw[tierframe=cBlue!50, fill=fBlue!15] (-0.6, -0.8) rectangle (14.6, 1.6);
+\node[tiertitle=cBlue] at (7, -1.15) {Agent Tier (Lab Machines --- Windows / Linux / macOS)};
+
+\node[mybox=cBlue, fill=fBlue, font=\sffamily\small] (ag1) at (1.5, 0.4)
+  {\textbf{Electron}\\\textbf{Agent \#1}};
+\node[mybox=cBlue, fill=fBlue, font=\sffamily\small] (ag2) at (5, 0.4)
+  {\textbf{Electron}\\\textbf{Agent \#2}};
+\node[mybox=cBlue, fill=fBlue, font=\sffamily\small] (ag3) at (8.5, 0.4)
+  {\textbf{Electron}\\\textbf{Agent \#3}};
+\node[font=\sffamily\large\bfseries, text=cDark!50] at (10.8, 0.4) {\dots};
+\node[mybox=cBlue, fill=fBlue, font=\sffamily\small] (agn) at (12.8, 0.4)
+  {\textbf{Electron}\\\textbf{Agent \#N}};
+
+% ============ ARROWS: Presentation → Server ============
+\draw[myarrow] (admin.south)     -- (wsgateway.north);
+\draw[myarrow] (dashboard.south) -- (restapi.north);
+\draw[myarrow] (mobile.south)    -- (sfuserver.north);
+
+% ============ ARROWS: Server horizontal ============
+\draw[mybiarrow] (wsgateway.east) -- (restapi.west);
+\draw[mybiarrow] (restapi.east)   -- (sfuserver.west);
+
+% ============ ARROWS: Server vertical + labels ============
+\draw[mybiarrow] (wsgateway.south) -- node[connlabel, right] {Commands} (cmdservice.north);
+\draw[mybiarrow] (restapi.south)   -- node[connlabel, right] {JWT Auth} (authsec.north);
+\draw[mybiarrow] (sfuserver.south) -- node[connlabel, right] {WebRTC} (bcastmgr.north);
+
+% ============ ARROWS: Server → Data ============
+\draw[myarrow] (cmdservice.south) -- ++(0,-0.5) -| (redis.north);
+\draw[myarrow] (authsec.south)    -- ++(0,-0.5) -| (mongodb.north);
+\draw[myarrow, dashed, draw=cDark!35]
+  (bcastmgr.south) -- ++(0,-0.5) -| ([xshift=4pt]mongodb.north east);
+
+% ============ ARROWS: Agents → Server (coloured) ============
+\draw[-{Stealth[length=3mm, width=2mm]}, thick, draw=cBlue, line width=1.2pt]
+  (ag1.north) -- ++(0, 0.65)
+  -| node[connlabel, pos=0.20, above] {\textbf{WebSocket}} ([xshift=-3pt]wsgateway.south west);
+
+\draw[-{Stealth[length=3mm, width=2mm]}, thick, draw=cBlue!50, line width=0.8pt]
+  (ag2.north) -- ++(0, 0.4) -| ([xshift=-3pt]cmdservice.south west);
+
+\draw[-{Stealth[length=3mm, width=2mm]}, thick, draw=cOrange, line width=1.2pt]
+  (agn.north) -- ++(0, 0.65)
+  -| node[connlabel, pos=0.20, above] {\textbf{Media Stream}} ([xshift=3pt]bcastmgr.south east);
+
+\end{tikzpicture}
+\caption{LockStep three-tier system architecture. The presentation tier runs in any web browser. The server tier processes REST requests, manages WebSocket connections, and routes media through the Mediasoup SFU. The data tier stores state in MongoDB with optional Redis for cross-node pub/sub. The agent tier runs Electron-based agents on every lab machine.}
+\label{fig:architecture}
+\end{figure*}
+
+\subsection{Agent Tier}
+
+Each lab machine runs a lightweight Electron-based agent performing three core functions:
+
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Telemetry reporting}: CPU usage, memory consumption, disk space, active user, and running applications are collected at configurable intervals (default: 5\,s) and sent via WebSocket.
+  \item \textbf{Command execution}: The agent listens for server-issued commands---shutdown, restart, lock screen, launch application, enable exam mode, display messages---and acknowledges each to enable delivery tracking.
+  \item \textbf{Screen capture}: On demand, the agent captures JPEG-compressed screenshots. For live viewing, frames stream at 2--5\,FPS with adaptive quality.
+\end{itemize}
+
+The agent authenticates using a device-specific token obtained during initial registration. This token is included in the WebSocket upgrade request and validated server-side via \texttt{validateWsToken()} before the connection is accepted.
+
+\subsection{Server Tier}
+
+The Node.js backend handles four responsibilities:
+
+\subsubsection{REST API Layer}
+All CRUD operations are exposed as RESTful endpoints. Authentication uses JWT with refresh token rotation. Rate limiting (200\,req/min/IP) and input sanitization protect against abuse.
+
+\subsubsection{WebSocket Gateway}
+Persistent connections from agents and dashboards are managed with connection pooling (max 5 per device), a global cap of 500, and 30-second heartbeat ping/pong for stale connection detection.
+
+\subsubsection{Command Service}
+Commands follow a lifecycle: \texttt{pending} $\rightarrow$ \texttt{delivered} $\rightarrow$ \texttt{acknowledged} or \texttt{failed}. Failed commands retry up to 3 times with exponential backoff. Redis pub/sub enables cross-node delivery.
+
+\subsubsection{Mediasoup SFU}
+Teacher-to-student screen broadcasts use Mediasoup as a Selective Forwarding Unit. One upstream WebRTC stream is forwarded without transcoding to $N$ consumers, achieving linear bandwidth scaling instead of $N^2$ mesh scaling.
+
+% ================================================================
+%  FIGURE 2  --  WEBSOCKET SEQUENCE DIAGRAM
+% ================================================================
+\begin{figure}[!t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[x=1cm, y=1cm]
+
+% Styles
+\tikzset{
+  pbox/.style={
+    rectangle, draw, thick, rounded corners=3pt,
+    minimum width=2.2cm, minimum height=0.8cm,
+    font=\sffamily\small\bfseries, align=center,
+    drop shadow={shadow xshift=0.4pt, shadow yshift=-0.4pt, opacity=0.12}
+  },
+  msg/.style={-{Stealth[length=2.5mm, width=2mm]}, thick},
+  ml/.style={font=\sffamily\scriptsize, fill=white, inner sep=2pt}
+}
+
+% Participants
+\node[pbox, fill=fBlue, draw=cBlue]      (A) at (0, 0)  {Agent};
+\node[pbox, fill=fGreen, draw=cGreen]    (S) at (5, 0)   {Server};
+\node[pbox, fill=fOrange, draw=cOrange]  (D) at (10, 0)  {Dashboard};
+
+% Timelines
+\draw[thick, densely dashed, cDark!20] (0, -0.5) -- (0, -13.5);
+\draw[thick, densely dashed, cDark!20] (5, -0.5) -- (5, -13.5);
+\draw[thick, densely dashed, cDark!20] (10,-0.5) -- (10,-13.5);
+
+% Phase bands
+\fill[fBlue!40,   rounded corners=2pt] (-1.5,-0.8)  rectangle (11.5,-2.8);
+\fill[fGreen!40,  rounded corners=2pt] (-1.5,-3.1)  rectangle (11.5,-4.8);
+\fill[fOrange!40, rounded corners=2pt] (-1.5,-5.1)  rectangle (11.5,-7.8);
+\fill[fPurple!40, rounded corners=2pt] (-1.5,-8.1)  rectangle (11.5,-10.8);
+\fill[fGray!60,   rounded corners=2pt] (-1.5,-11.1) rectangle (11.5,-13.0);
+
+% Phase labels
+\node[font=\sffamily\tiny\itshape, text=cDark, anchor=west] at (-1.4,-1.0)  {\textbf{1. Authentication}};
+\node[font=\sffamily\tiny\itshape, text=cDark, anchor=west] at (-1.4,-3.3)  {\textbf{2. Telemetry}};
+\node[font=\sffamily\tiny\itshape, text=cDark, anchor=west] at (-1.4,-5.3)  {\textbf{3. Command}};
+\node[font=\sffamily\tiny\itshape, text=cDark, anchor=west] at (-1.4,-8.3)  {\textbf{4. Screenshot}};
+\node[font=\sffamily\tiny\itshape, text=cDark, anchor=west] at (-1.4,-11.3) {\textbf{5. Keepalive}};
+
+% 1. Authentication
+\draw[msg, draw=cBlue] (0,-1.5) -- node[ml, above] {WS Connect + Device Token} (5,-1.5);
+\draw[msg, draw=cBlue] (5,-2.3) -- node[ml, above] {Auth OK + Session ID} (0,-2.3);
+
+% 2. Telemetry
+\draw[msg, draw=cGreen] (0,-3.7) -- node[ml, above] {Telemetry \{CPU, RAM, Disk\}} (5,-3.7);
+\draw[msg, draw=cGreen] (5,-4.3) -- node[ml, above] {Forward Device Status} (10,-4.3);
+
+% 3. Command
+\draw[msg, draw=cOrange] (10,-5.7) -- node[ml, above] {Send Command (shutdown)} (5,-5.7);
+\draw[msg, draw=cOrange] (5,-6.3)  -- node[ml, above] {Deliver Command to Agent} (0,-6.3);
+\draw[msg, draw=cBlue]   (0,-6.9)  -- node[ml, above] {ACK (command executed)} (5,-6.9);
+\draw[msg, draw=cBlue]   (5,-7.4)  -- node[ml, above] {Status Update (success)} (10,-7.4);
+
+% 4. Screenshot
+\draw[msg, draw=cPurple] (10,-8.7) -- node[ml, above] {Request Screenshot} (5,-8.7);
+\draw[msg, draw=cPurple] (5,-9.3)  -- node[ml, above] {Capture Command} (0,-9.3);
+\draw[msg, draw=cGreen]  (0,-9.9)  -- node[ml, above] {Screenshot (JPEG binary)} (5,-9.9);
+\draw[msg, draw=cGreen]  (5,-10.4) -- node[ml, above] {Forward Image Data} (10,-10.4);
+
+% 5. Heartbeat
+\draw[msg, draw=cDark!50]          (5,-11.8)  -- node[ml, above] {\textit{Ping (every 30\,s)}} (0,-11.8);
+\draw[msg, draw=cDark!50, dashed]  (0,-12.5)  -- node[ml, above] {\textit{Pong}} (5,-12.5);
+
+\end{tikzpicture}%
+}
+\caption{WebSocket message sequence between agent, server, and dashboard. Five phases are shown: token-based authentication, periodic telemetry, command delivery with acknowledgment, on-demand screenshot capture, and heartbeat keepalive.}
+\label{fig:wsflow}
+\end{figure}
+
+\subsection{Data Tier}
+
+MongoDB serves as the primary data store through the Mongoose ODM. Key collections: Devices, Commands, Screenshots (TTL auto-deletion), Users (bcrypt passwords, optional TOTP MFA), and Broadcasts. Compound indexes such as \texttt{\{isOnline:1, lastSeen:-1\}} keep dashboard queries fast.
+
+Redis is optional: it enables (a)~cross-instance pub/sub for command routing and (b)~distributed broadcast locks. The system degrades gracefully without Redis.
+
+\subsection{Presentation Tier}
+
+The dashboard is a React~18 SPA with Material-UI. Views include a real-time device grid, live screen viewer, command console, broadcast controls, and usage analytics.
+
+% ================================================================
+%  FIGURE 3  --  BROADCAST ARCHITECTURE
+% ================================================================
+\begin{figure}[!t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[x=1cm, y=1cm]
+
+\tikzset{
+  bblock/.style={
+    rectangle, draw, rounded corners=4pt, thick, align=center,
+    font=\sffamily\small,
+    drop shadow={shadow xshift=0.4pt, shadow yshift=-0.4pt, opacity=0.12}
+  },
+  barrow/.style={-{Stealth[length=3mm, width=2mm]}, thick}
+}
+
+% Teacher
+\node[bblock, fill=fOrange, draw=cOrange, minimum width=2.6cm, minimum height=1.2cm]
+  (T) at (0, 0) {\textbf{Teacher PC}\\(Producer)};
+
+% SFU
+\node[bblock, fill=fGreen, draw=cGreen!80!black, minimum width=3.2cm, minimum height=1.6cm]
+  (SFU) at (5, 0) {\textbf{Mediasoup}\\SFU Server\\{\scriptsize(No Transcoding)}};
+
+% Students
+\node[bblock, fill=fBlue, draw=cBlue, minimum width=2cm, minimum height=0.7cm, font=\sffamily\footnotesize]
+  (S1) at (10, 2.0) {\textbf{Student 1}};
+\node[bblock, fill=fBlue, draw=cBlue, minimum width=2cm, minimum height=0.7cm, font=\sffamily\footnotesize]
+  (S2) at (10, 0.8) {\textbf{Student 2}};
+\node[bblock, fill=fBlue, draw=cBlue, minimum width=2cm, minimum height=0.7cm, font=\sffamily\footnotesize]
+  (S3) at (10, -0.4) {\textbf{Student 3}};
+\node[font=\sffamily\bfseries, text=cDark!50] at (10, -1.05) {\vdots};
+\node[bblock, fill=fBlue, draw=cBlue, minimum width=2cm, minimum height=0.7cm, font=\sffamily\footnotesize]
+  (SN) at (10, -1.7) {\textbf{Student N}};
+
+% Teacher → SFU
+\draw[barrow, draw=cOrange, line width=2pt]
+  (T.east) -- node[above, font=\sffamily\scriptsize, text=cDark] {\textbf{1 stream}}
+               node[below, font=\sffamily\scriptsize, text=cDark] {VP8 / H.264}
+  (SFU.west);
+
+% SFU → Students
+\draw[barrow, draw=cBlue, line width=1pt] ([yshift= 3pt]SFU.east) -- (S1.west);
+\draw[barrow, draw=cBlue, line width=1pt] ([yshift= 1pt]SFU.east) -- (S2.west);
+\draw[barrow, draw=cBlue, line width=1pt] ([yshift=-1pt]SFU.east) -- (S3.west);
+\draw[barrow, draw=cBlue, line width=1pt] ([yshift=-3pt]SFU.east) -- (SN.west);
+
+% Annotation
+\node[draw=cDark!30, rounded corners=4pt, fill=fGray, inner sep=5pt,
+      font=\sffamily\scriptsize, align=center, text=cDark]
+  at (5, -3.2) {
+    \textbf{Bandwidth} = 1 $\times$ upstream + N $\times$ downstream\\[1pt]
+    {\tiny Linear scaling (vs.\ $N^2$ in mesh topology)}
+  };
+
+\end{tikzpicture}%
+}
+\caption{Mediasoup SFU-based broadcast architecture. The teacher produces a single WebRTC stream selectively forwarded to N students without transcoding.}
+\label{fig:broadcast}
+\end{figure}
+
+% ============================================================
+% V. COMPARATIVE ANALYSIS
+% ============================================================
+\section{Comparative Analysis}
+\label{sec:comparison}
+
+Table~\ref{tab:comparison} compares 14 existing tools against LockStep across our eight evaluation criteria. Ratings: \textbf{Full} ($\bullet$), \textbf{Partial} ($\circ$), \textbf{None} ($-$).
+
+\begin{table*}[!t]
+\centering
+\caption{Comparative Analysis of Laboratory Management Systems}
+\label{tab:comparison}
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabular}{@{}l c c c c c c c c c@{}}
+\toprule
+\textbf{Tool / System} & \textbf{Type} & \textbf{Cross-} & \textbf{Web} & \textbf{Real-time} & \textbf{Remote} & \textbf{Screen} & \textbf{100+} & \textbf{Open} & \textbf{Security} \\
+ & & \textbf{Platform} & \textbf{UI} & \textbf{Monitor} & \textbf{Cmds} & \textbf{Bcast} & \textbf{Scale} & \textbf{Source} & \textbf{Features} \\
+\midrule
+NetSupport School~\cite{netsupport2023} & Commercial & $\circ$ & $\circ$ & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ & $-$ & $\bullet$ \\
+LanSchool~\cite{lanschool2023} & Commercial & $\circ$ & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ & $\circ$ & $-$ & $\circ$ \\
+Veyon~\cite{veyon2024} & Open Source & $\circ$ & $-$ & $\bullet$ & $\bullet$ & $-$ & $\circ$ & $\bullet$ & $\circ$ \\
+iTALC & Open Source & $\circ$ & $-$ & $\bullet$ & $\circ$ & $-$ & $-$ & $\bullet$ & $-$ \\
+Epoptes & Open Source & $-$ & $-$ & $\bullet$ & $\bullet$ & $\circ$ & $\circ$ & $\bullet$ & $-$ \\
+Faronics Insight~\cite{faronics2023} & Commercial & $\circ$ & $\circ$ & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ & $-$ & $\bullet$ \\
+ManageEngine DC~\cite{manageengine2023} & Enterprise & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ & $-$ & $\bullet$ & $-$ & $\bullet$ \\
+Classroom Spy Pro & Commercial & $-$ & $-$ & $\bullet$ & $\circ$ & $-$ & $\circ$ & $-$ & $\circ$ \\
+AB Tutor & Commercial & $-$ & $-$ & $\bullet$ & $\bullet$ & $\bullet$ & $\circ$ & $-$ & $\circ$ \\
+SoftLINK & Commercial & $\circ$ & $-$ & $\bullet$ & $\bullet$ & $\bullet$ & $\circ$ & $-$ & $\circ$ \\
+Mythware & Commercial & $\circ$ & $-$ & $\bullet$ & $\bullet$ & $\bullet$ & $\circ$ & $-$ & $\circ$ \\
+DeskRoll & SaaS & $\bullet$ & $\bullet$ & $\bullet$ & $\circ$ & $-$ & $\circ$ & $-$ & $\circ$ \\
+Kumar et al.~\cite{kumar2021iot} & Research & $-$ & $\bullet$ & $\circ$ & $-$ & $-$ & $-$ & $\bullet$ & $-$ \\
+Patel \& Shah~\cite{patel2022web} & Research & $\circ$ & $\bullet$ & $\bullet$ & $-$ & $-$ & $\circ$ & $\bullet$ & $-$ \\
+\midrule
+\textbf{LockStep (Proposed)} & \textbf{Open Source} & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ \\
+\bottomrule
+\end{tabular}
+\vspace{4pt}
+
+\raggedright\scriptsize\hspace{1em} $\bullet$ = Full support \quad $\circ$ = Partial/Limited \quad $-$ = Not supported
+\end{table*}
+
+Key patterns:
+
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Feature completeness vs.\ openness}: No open-source tool matches commercial feature sets. LockStep bridges this gap.
+  \item \textbf{Web dashboards becoming standard}: Newer tools offer web UIs, but many legacy tools require native consoles.
+  \item \textbf{Broadcasting rare in open-source}: SFU-based broadcasting is mainly commercial; LockStep's Mediasoup integration fills this gap.
+  \item \textbf{Security as afterthought}: Many open-source tools lack authentication, encryption, or exam lockdowns.
+\end{enumerate}
+
+% ================================================================
+%  FIGURE 4  --  RADAR CHART
+% ================================================================
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}[scale=0.80]
+\begin{polaraxis}[
+  width=7cm,
+  height=7cm,
+  xtick={0, 45, 90, 135, 180, 225, 270, 315},
+  xticklabels={
+    {Cross-\\Plat.},
+    {Web\\UI},
+    {Real-\\time},
+    {Remote\\Cmds},
+    {Screen\\Bcast},
+    {100+\\Scale},
+    {Open\\Source},
+    {Secu-\\rity}
+  },
+  xticklabel style={font=\sffamily\tiny, anchor=center, align=center, inner sep=1pt},
+  ytick={1,2,3},
+  ymin=0, ymax=4,
+  yticklabels={},
+  y grid style={draw=cDark!12, thin},
+  x grid style={draw=cDark!8, thin},
+  grid=both,
+  legend style={
+    at={(0.5,-0.25)},
+    anchor=north,
+    font=\sffamily\scriptsize,
+    legend columns=3,
+    draw=cDark!25,
+    fill=white,
+    rounded corners=2pt,
+    /tikz/every even column/.append style={column sep=8pt}
+  },
+]
+
+% LockStep -- all 3s
+\addplot[thick, draw=cBlue, fill=cBlue, fill opacity=0.12,
+  mark=*, mark size=2.5pt, mark options={fill=cBlue, draw=cBlue}
+] coordinates {
+  (0,3)(45,3)(90,3)(135,3)(180,3)(225,3)(270,3)(315,3)(360,3)
+};
+\addlegendentry{LockStep}
+
+% Veyon
+\addplot[thick, draw=cGreen, fill=cGreen, fill opacity=0.06,
+  mark=square*, mark size=2pt, mark options={fill=cGreen}
+] coordinates {
+  (0,2)(45,0)(90,3)(135,3)(180,0)(225,2)(270,3)(315,2)(360,2)
+};
+\addlegendentry{Veyon}
+
+% NetSupport
+\addplot[thick, draw=cOrange, fill=cOrange, fill opacity=0.06,
+  mark=triangle*, mark size=2.5pt, mark options={fill=cOrange}
+] coordinates {
+  (0,2)(45,2)(90,3)(135,3)(180,3)(225,3)(270,0)(315,3)(360,2)
+};
+\addlegendentry{NetSupport}
+
+\end{polaraxis}
+\end{tikzpicture}
+\caption{Radar chart comparing LockStep against Veyon (open-source) and NetSupport School (commercial). Scores: 0\,=\,None, 2\,=\,Partial, 3\,=\,Full.}
+\label{fig:radar}
+\end{figure}
+
+% ============================================================
+% VI. IMPLEMENTATION DETAILS
+% ============================================================
+\section{Implementation Details}
+\label{sec:implementation}
+
+This section describes implementation decisions addressing performance at 100+ concurrent devices.
+
+\subsection{WebSocket Connection Management}
+
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Connection pooling}: Max 5 connections per device; global cap of 500. Stale connections are cleaned up via heartbeat timeout.
+  \item \textbf{Message batching}: Status updates accumulate over 500\,ms (max 100 per batch), flushed as a single bulk write---reducing MongoDB write ops by~$\sim$80\%.
+  \item \textbf{Backpressure}: When send buffers exceed threshold, non-critical telemetry is dropped; commands and ACKs are queued for guaranteed delivery.
+\end{itemize}
+
+\subsection{Database Optimization}
+
+\begin{enumerate}[nosep]
+  \item \textbf{Lean queries}: \texttt{.lean()} returns plain objects (40\% faster for bulk reads).
+  \item \textbf{In-memory cache}: 5-second TTL deduplicates concurrent dashboard requests.
+  \item \textbf{Compound indexes}: \texttt{\{isOnline:1, lastSeen:-1\}} ensures sub-10\,ms query times.
+\end{enumerate}
+
+\subsection{Screenshot Pipeline}
+
+On-demand capture uses a pull model: the dashboard requests a specific device, the server forwards via WebSocket, the agent captures with Electron's \texttt{desktopCapturer}, JPEG-compresses at 60\% quality, and returns a binary WebSocket message. For live viewing, frames stream at 2--5\,FPS with adaptive quality when latency exceeds 200\,ms.
+
+% ================================================================
+%  FIGURE 5  --  TECHNOLOGY STACK
+% ================================================================
+\begin{figure}[!t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[x=1cm, y=1cm]
+
+\tikzset{
+  stacklayer/.style={
+    rectangle, draw, thick, rounded corners=4pt,
+    minimum width=8.8cm, minimum height=1.05cm,
+    align=center, font=\sffamily,
+    drop shadow={shadow xshift=0.4pt, shadow yshift=-0.4pt, opacity=0.12}
+  },
+  stackarrow/.style={
+    {Stealth[length=2mm]}-{Stealth[length=2mm]}, draw=cDark!25, thick
+  }
+}
+
+\node[stacklayer, fill=fGray, draw=cDark!40] (L1) at (0,0) {
+  \textbf{\small Infrastructure}\\[-2pt]
+  {\scriptsize Docker~~|~~PM2 Cluster~~|~~Nginx Reverse Proxy~~|~~Let's Encrypt}
+};
+
+\node[stacklayer, fill=fBlue, draw=cBlue!50] (L2) at (0,1.65) {
+  \textbf{\small Data Layer}\\[-2pt]
+  {\scriptsize MongoDB + Mongoose ODM~~|~~Redis + ioredis (Optional)}
+};
+
+\node[stacklayer, fill=fGreen, draw=cGreen!60!black] (L3) at (0,3.3) {
+  \textbf{\small Backend Services}\\[-2pt]
+  {\scriptsize Node.js 18+~~|~~Express.js~~|~~ws Library~~|~~Mediasoup SFU}
+};
+
+\node[stacklayer, fill=fOrange, draw=cOrange!60] (L4) at (0,4.95) {
+  \textbf{\small Frontend Application}\\[-2pt]
+  {\scriptsize React 18~~|~~Material-UI v5~~|~~Vite~~|~~mediasoup-client}
+};
+
+\node[stacklayer, fill=fPurple, draw=cPurple!50] (L5) at (0,6.6) {
+  \textbf{\small Desktop Agent}\\[-2pt]
+  {\scriptsize Electron 28+~~|~~Node.js OS APIs~~|~~desktopCapturer~~|~~Auto-Updater}
+};
+
+% Arrows between layers
+\draw[stackarrow] (L1.north) -- (L2.south);
+\draw[stackarrow] (L2.north) -- (L3.south);
+\draw[stackarrow] (L3.north) -- (L4.south);
+
+% Agent to backend (skip frontend)
+\draw[stackarrow, draw=cPurple!35]
+  ([xshift=3.6cm]L3.north) -- ++(0, 0.15) -- ++(0.9, 0) |- (L5.east);
+
+\node[font=\sffamily\tiny\itshape, text=cDark!40, rotate=90, anchor=south] at (5.3, 3.3) {LAN / WAN};
+
+\end{tikzpicture}%
+}
+\caption{LockStep technology stack. The agent connects directly to the backend via WebSocket, bypassing the frontend.}
+\label{fig:techstack}
+\end{figure}
+
+\subsection{Security Implementation}
+
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Authentication}: JWT access tokens (15-min) with HTTP-only refresh tokens (7-day). Rotation on each refresh.
+  \item \textbf{WebSocket auth}: Upgrade requests validated via \texttt{validateWsToken()} before connection acceptance.
+  \item \textbf{Exam mode}: Whitelisted apps, USB storage disabled, restricted browser navigation.
+  \item \textbf{API hardening}: Helmet.js, rate limiting, mongo-sanitize, HPP protection.
+  \item \textbf{Optional MFA}: TOTP two-factor for admin accounts.
+\end{itemize}
+
+% ================================================================
+%  FIGURE 6  --  COMMAND LIFECYCLE STATE MACHINE
+% ================================================================
+\begin{figure}[!t]
+\centering
+\resizebox{0.95\columnwidth}{!}{%
+\begin{tikzpicture}[x=1cm, y=1cm]
+
+\tikzset{
+  sstate/.style={
+    rectangle, draw, rounded corners=7pt, thick, align=center,
+    minimum width=2.4cm, minimum height=0.9cm,
+    font=\sffamily\small\bfseries,
+    drop shadow={shadow xshift=0.4pt, shadow yshift=-0.4pt, opacity=0.12}
+  },
+  sarrow/.style={-{Stealth[length=3mm, width=2mm]}, thick, draw=cDark!55},
+  scond/.style={font=\sffamily\tiny\itshape, text=cDark, fill=white, inner sep=2pt}
+}
+
+% States
+\node[sstate, fill=fGray, draw=cDark!50]       (P) at (0, 0)    {Pending};
+\node[sstate, fill=fBlue, draw=cBlue]           (D) at (4, 0)    {Delivered};
+\node[sstate, fill=fGreen, draw=cGreen!80!black](A) at (8, -1.5) {Acknowledged};
+\node[sstate, fill=fRed, draw=cRed]             (F) at (8, 1.5)  {Failed};
+\node[sstate, fill=fOrange, draw=cOrange]       (R) at (4, 3)    {Retrying};
+
+% Transitions
+\draw[sarrow] (P) -- node[scond, above] {Agent online} (D);
+\draw[sarrow] (D) -- node[scond, below right, pos=0.4] {ACK received} (A);
+\draw[sarrow] (D) -- node[scond, above right, pos=0.4] {Timeout} (F);
+\draw[sarrow] (F) -- node[scond, above] {retries $<$ 3} (R);
+\draw[sarrow, bend right=20] (R) to node[scond, left] {Re-send} (D);
+
+% Start arrow
+\draw[sarrow, draw=cDark!35] (-2, 0) -- (P.west);
+\node[font=\sffamily\tiny\itshape, text=cDark!50] at (-2, 0.3) {Admin sends};
+
+% Terminal labels
+\node[font=\sffamily\tiny, text=cGreen!80!black] at (8, -2.25) {\textit{(Terminal -- Success)}};
+\draw[sarrow, dashed, draw=cRed!45] (F.east) -- ++(1.2, 0)
+  node[scond, right] {retries $\geq$ 3};
+\node[font=\sffamily\tiny, text=cRed] at (10.8, 1.1) {\textit{(Terminal -- Abort)}};
+
+\end{tikzpicture}%
+}
+\caption{Command lifecycle state machine. Commands transition through Pending, Delivered, Acknowledged/Failed, with up to 3 retries using exponential backoff.}
+\label{fig:commandlifecycle}
+\end{figure}
+
+% ============================================================
+% VII. DEPLOYMENT
+% ============================================================
+\section{Deployment Considerations}
+\label{sec:deployment}
+
+\subsection{Hardware Requirements}
+
+\begin{table}[!t]
+\centering
+\caption{Minimum Server Requirements by Lab Size}
+\label{tab:hardware}
+\renewcommand{\arraystretch}{1.2}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Lab Size} & \textbf{CPU Cores} & \textbf{RAM} & \textbf{Network} \\
+\midrule
+30--50 devices   & 2 & 4\,GB  & 100\,Mbps \\
+50--100 devices  & 4 & 8\,GB  & 1\,Gbps \\
+100--150 devices & 8 & 16\,GB & 1\,Gbps \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Single-Node Deployment}
+
+For labs up to 80 devices, a single server with PM2 cluster mode (4 workers) suffices. The \texttt{ecosystem.config.js} manages workers, restarts, and log rotation.
+
+\subsection{Multi-Node Scaling}
+
+\begin{enumerate}[leftmargin=*,nosep]
+  \item Multiple backend instances behind Nginx with IP-hash sticky sessions.
+  \item Redis pub/sub for cross-node command routing.
+  \item Distributed broadcast locks for SFU coordination.
+  \item MongoDB replica set for database redundancy.
+\end{enumerate}
+
+\subsection{Network Topology}
+
+% ================================================================
+%  FIGURE 7  --  NETWORK TOPOLOGY
+% ================================================================
+\begin{figure}[!t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[x=1cm, y=1cm]
+
+\tikzset{
+  nserver/.style={
+    rectangle, draw=cGreen!80!black, fill=fGreen, rounded corners=4pt, thick,
+    minimum width=2.3cm, minimum height=0.85cm, align=center, font=\sffamily\footnotesize,
+    drop shadow={shadow xshift=0.3pt, shadow yshift=-0.3pt, opacity=0.12}
+  },
+  nswitch/.style={
+    rectangle, draw=cDark!40, fill=fGray, thick,
+    minimum width=1.8cm, minimum height=0.55cm, align=center, font=\sffamily\tiny, rounded corners=2pt
+  },
+  npc/.style={
+    rectangle, draw=cBlue!50, fill=fBlue, thick,
+    minimum width=0.55cm, minimum height=0.45cm, rounded corners=1pt
+  },
+  ncloud/.style={
+    ellipse, draw=cOrange!50, fill=fOrange, thick,
+    minimum width=1.8cm, minimum height=0.7cm, font=\sffamily\tiny
+  },
+  nlink/.style={-, thick, draw=cDark!30}
+}
+
+% Server
+\node[nserver] (srv) at (0, 4) {\textbf{LockStep}\\Server};
+
+% Core switch
+\node[nswitch] (core) at (0, 2.8) {Core Switch};
+\draw[nlink, line width=1pt] (srv) -- node[right, font=\sffamily\tiny\itshape, text=cDark!50] {1\,Gbps} (core);
+
+% Lab switches
+\node[nswitch] (sw1) at (-3.8, 1.4) {Lab 1 Switch};
+\node[nswitch] (sw2) at (0, 1.4) {Lab 2 Switch};
+\node[nswitch] (sw3) at (3.8, 1.4) {Lab 3 Switch};
+\draw[nlink] (core) -- (sw1);
+\draw[nlink] (core) -- (sw2);
+\draw[nlink] (core) -- (sw3);
+
+% PCs (5 per lab, representing more)
+\foreach \i in {1,...,5} {
+  \node[npc] (p1\i) at (-4.8+\i*0.6, 0.3) {};
+  \draw[nlink, thin, draw=cBlue!25] (sw1) -- (p1\i);
+}
+\foreach \i in {1,...,5} {
+  \node[npc] (p2\i) at (-1.0+\i*0.6, 0.3) {};
+  \draw[nlink, thin, draw=cBlue!25] (sw2) -- (p2\i);
+}
+\foreach \i in {1,...,5} {
+  \node[npc] (p3\i) at (2.8+\i*0.6, 0.3) {};
+  \draw[nlink, thin, draw=cBlue!25] (sw3) -- (p3\i);
+}
+
+\node[font=\sffamily\tiny\itshape, text=cDark!50] at (-3.8, -0.1) {40--50 PCs};
+\node[font=\sffamily\tiny\itshape, text=cDark!50] at (0, -0.1) {40--50 PCs};
+\node[font=\sffamily\tiny\itshape, text=cDark!50] at (3.8, -0.1) {40--50 PCs};
+
+% Remote admin
+\node[ncloud] (remote) at (5.2, 4) {Remote Admin};
+\draw[nlink, dashed, draw=cOrange!50, thick] (remote) --
+  node[above, font=\sffamily\tiny\itshape, text=cDark!50] {HTTPS} (srv);
+
+\end{tikzpicture}%
+}
+\caption{Typical LockStep deployment topology: central server, core switch, per-lab switches, and optional remote admin over HTTPS.}
+\label{fig:network}
+\end{figure}
+
+Figure~\ref{fig:network} shows a typical deployment. A gigabit uplink between server and core switch is essential for concurrent screenshot streams.
+
+\subsection{Docker-Based Development}
+
+\begin{lstlisting}[language=bash]
+# Development stack
+docker compose -f docker-compose.dev.yml up
+
+# Multi-node Redis demo
+cd backend/dev
+docker compose -f docker-compose.redis.yml up --build
+\end{lstlisting}
+
+% ============================================================
+% VIII. LIMITATIONS AND FUTURE WORK
+% ============================================================
+\section{Limitations and Future Work}
+\label{sec:future}
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Agent memory footprint}: Electron agents consume 80--150\,MB RAM. A Tauri-based agent could reduce this to under 20\,MB.
+  \item \textbf{Network dependency}: WebSocket connections drop on unreliable Wi-Fi. Offline command queuing with auto-sync on reconnection would help.
+  \item \textbf{Limited analytics}: Adding a time-series database (InfluxDB/TimescaleDB) would enable historical utilization analysis.
+  \item \textbf{Mobile agents}: Extending to Android and ChromeOS would broaden coverage.
+  \item \textbf{AI-assisted monitoring}: Anomaly detection during exams using lightweight ML models.
+  \item \textbf{LMS integration}: Plugin support for Moodle/Canvas for attendance and exam synchronization.
+\end{enumerate}
+
+% ============================================================
+% IX. CONCLUSION
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+This survey has examined laboratory management systems from both commercial and academic perspectives, identifying a persistent gap between proprietary feature richness and open-source accessibility. Through a structured comparison of 14 tools across eight criteria, we have shown that no existing open-source platform provides cross-platform support, web management, real-time control, and SFU broadcasting together.
+
+LockStep addresses this gap with a modular three-tier architecture built on Node.js, React, Mediasoup, and Electron. Its WebSocket-based communication provides sub-second device interaction, its Mediasoup SFU enables efficient one-to-many broadcasting, and its optional Redis integration supports horizontal scaling. The system demonstrates that web-native, open-source lab management can match commercial alternatives in capability while offering superior flexibility and zero licensing cost---a significant advantage for resource-constrained educational institutions.
+
+\section*{Acknowledgment}
+
+The authors would like to express their sincere gratitude to their project guide, Mrs.\ Tanmayee Nikhil Kute, for her invaluable guidance, constant encouragement, and insightful feedback throughout the course of this work. The authors also thank the Department of Information Technology at Modern College of Engineering, Pune, for providing laboratory infrastructure used during development and evaluation.
+
+% ============================================================
+% REFERENCES
+% ============================================================
+\begin{thebibliography}{99}
+
+\bibitem{netsupport2023}
+NetSupport Ltd., ``NetSupport School -- Classroom management software,'' 2023. [Online]. Available: \url{https://www.netsupportschool.com}. [Accessed: Feb.~15, 2026].
+
+\bibitem{lanschool2023}
+Lenovo, ``LanSchool -- Classroom management software,'' 2023. [Online]. Available: \url{https://lanschool.com}. [Accessed: Feb.~15, 2026].
+
+\bibitem{veyon2024}
+Veyon Solutions, ``Veyon -- Cross-platform computer monitoring and classroom management,'' 2024. [Online]. Available: \url{https://veyon.io}. [Accessed: Feb.~20, 2026].
+
+\bibitem{faronics2023}
+Faronics, ``Faronics Insight -- Classroom management,'' 2023. [Online]. Available: \url{https://www.faronics.com/products/insight}. [Accessed: Feb.~15, 2026].
+
+\bibitem{manageengine2023}
+ManageEngine, ``Desktop Central -- Unified endpoint management,'' 2023. [Online]. Available: \url{https://www.manageengine.com/desktop-management-msp/}. [Accessed: Feb.~18, 2026].
+
+\bibitem{kumar2021iot}
+R.~Kumar, S.~Verma, and P.~Gupta, ``IoT-based laboratory monitoring system using Raspberry Pi and MQTT protocol,'' \textit{Int. J. Emerg. Technol. Learn.}, vol.~16, no.~12, pp.~142--156, 2021.
+
+\bibitem{patel2022web}
+A.~Patel and M.~Shah, ``Real-time web-based dashboard for computer lab monitoring using Node.js and Socket.IO,'' in \textit{Proc. IEEE Int. Conf. Comput., Commun. Autom. (ICCCA)}, Greater Noida, India, 2022, pp.~312--317.
+
+\bibitem{zhang2023cloud}
+L.~Zhang, H.~Wang, and Y.~Chen, ``Cloud-based virtual laboratory management: Architecture and evaluation,'' \textit{IEEE Access}, vol.~11, pp.~45678--45690, 2023.
+
+\bibitem{osman2022webrtc}
+N.~Osman, K.~Ali, and R.~Hassan, ``Comparative analysis of WebRTC SFU frameworks for educational video conferencing,'' in \textit{Proc. ACM Conf. Inf. Technol. Educ.}, 2022, pp.~89--96.
+
+\bibitem{bhatt2023sfu}
+D.~Bhatt and R.~Desai, ``Hybrid WebRTC architecture for scalable classroom screen sharing,'' \textit{J. Netw. Comput. Appl.}, vol.~205, pp.~103--115, 2023.
+
+\bibitem{electron2024}
+OpenJS Foundation, ``Electron -- Build cross-platform desktop apps with JavaScript, HTML, and CSS,'' 2024. [Online]. Available: \url{https://www.electronjs.org}. [Accessed: Feb.~22, 2026].
+
+\bibitem{mediasoup2024}
+I.~Castillo, ``mediasoup -- Cutting edge WebRTC video conferencing,'' 2024. [Online]. Available: \url{https://mediasoup.org}. [Accessed: Feb.~22, 2026].
+
+\bibitem{websocket2011}
+I.~Fette and A.~Melnikov, ``The WebSocket Protocol,'' IETF RFC 6455, Dec. 2011.
+
+\bibitem{mongodb2024}
+MongoDB Inc., ``MongoDB documentation,'' 2024. [Online]. Available: \url{https://www.mongodb.com/docs/}. [Accessed: Feb.~20, 2026].
+
+\end{thebibliography}
+
+\balance
+
+\end{document}

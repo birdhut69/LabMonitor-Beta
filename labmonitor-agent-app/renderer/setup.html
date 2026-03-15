@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>LabMonitor Agent Setup</title>
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline';">
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f0f2f5;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      color: #333;
+    }
+    .container {
+      background: #fff;
+      padding: 40px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      width: 400px;
+      text-align: center;
+    }
+    h1 {
+      font-size: 24px;
+      margin-bottom: 10px;
+    }
+    p {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 30px;
+    }
+    .input-group {
+      margin-bottom: 20px;
+      text-align: left;
+    }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+    input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 16px;
+      box-sizing: border-box;
+    }
+    .button-group {
+      display: flex;
+      gap: 10px;
+    }
+    button {
+      flex-grow: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 4px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+    .save-btn {
+      background-color: #007bff;
+      color: white;
+    }
+    .save-btn:hover { background-color: #0056b3; }
+    .test-btn {
+      background-color: #f0f0f0;
+      color: #333;
+    }
+    .test-btn:hover { background-color: #e0e0e0; }
+    .alert {
+      padding: 10px;
+      border-radius: 4px;
+      margin-top: 20px;
+      font-size: 14px;
+      display: none; /* Hidden by default */
+    }
+    .alert.success {
+      background-color: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+    .alert.error {
+      background-color: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Welcome to LabMonitor</h1>
+    <p>Please enter the address of your backend server to connect the agent.</p>
+    <div class="input-group">
+      <label for="backend-url">Backend URL</label>
+      <input type="text" id="backend-url" placeholder="e.g., http://192.168.1.10:4000">
+    </div>
+    <div class="button-group">
+      <button class="test-btn" id="test-btn">Test Connection</button>
+      <button class="save-btn" id="save-btn">Save & Connect</button>
+    </div>
+    <div id="alert-box" class="alert"></div>
+
+    <div style="margin-top: 30px;">
+      <h2>Maintenance</h2>
+      <div class="button-group">
+        <button class="test-btn" id="uninstall-btn" style="background-color: #dc3545; color: white;">Uninstall Agent</button>
+      </div>
+    </div>
+  </div>
+  <script src="./setup.js"></script>
+</body>
+</html>

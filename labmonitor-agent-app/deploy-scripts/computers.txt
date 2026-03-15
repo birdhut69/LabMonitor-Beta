@@ -1,0 +1,12 @@
+# LabMonitor Agent - Target Computers List
+# Add one computer name per line
+# Lines starting with # are comments
+
+# Example computer names:
+LAB-PC-01
+LAB-PC-02
+LAB-PC-03
+LAB-PC-04
+LAB-PC-05
+
+# Add your actual computer names below:

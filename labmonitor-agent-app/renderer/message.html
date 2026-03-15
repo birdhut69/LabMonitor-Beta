@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Admin Message</title>
+  <style>
+    html,body{height:100%;margin:0}
+    body{display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.75);font-family:Segoe UI, Roboto, Arial;color:#fff}
+    html,body{height:100%;margin:0}
+    body{display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg, rgba(0,0,0,0.6), rgba(0,0,0,0.75));font-family:Segoe UI, Roboto, Arial;color:#fff}
+    .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px}
+    .card{background:linear-gradient(180deg,#07263f,#0b2545);padding:20px;border-radius:12px;max-width:560px;width:100%;box-shadow:0 20px 60px rgba(2,7,18,0.7);transform:translateY(12px);opacity:0;animation:popIn 260ms cubic-bezier(.2,.9,.2,1) forwards}
+    @keyframes popIn{from{transform:translateY(20px) scale(.98);opacity:0}to{transform:translateY(0) scale(1);opacity:1}}
+    h1{margin:0 0 12px;font-size:18px;color:#e8f5ff;font-weight:700}
+    .message{background:#eaf2ff;color:#02213a;padding:14px;border-radius:8px;max-height:50vh;overflow:auto;font-size:14px;line-height:1.45;white-space:pre-wrap;user-select:text}
+    .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+    .btn{padding:8px 14px;border-radius:8px;border:none;font-weight:700;cursor:pointer;font-size:13px}
+    .btn-copy{background:#ffffff;color:#07204a}
+    .btn-close{background:transparent;border:1px solid rgba(255,255,255,0.12);color:#fff}
+    .icon-btn{position:absolute;right:12px;top:10px;background:transparent;border:none;color:#cfe9ff;font-size:18px;padding:6px;border-radius:6px;cursor:pointer}
+    .icon-btn:hover{background:rgba(255,255,255,0.03)}
+    .card:focus{outline:none}
+  </style>
+</head>
+<body>
+  <div class="overlay" role="presentation">
+    <div class="card" role="dialog" aria-modal="true" aria-labelledby="msg-title" tabindex="0">
+      <button id="close-icon" class="icon-btn" aria-label="Close message">✕</button>
+      <h1 id="msg-title">Admin Message</h1>
+      <div id="msg-body" class="message" tabindex="0" aria-live="polite"></div>
+      <div class="actions">
+        <button id="copy-btn" class="btn btn-copy" aria-label="Copy message">Copy</button>
+        <button id="close-btn" class="btn btn-close" aria-label="Close message">Close</button>
+      </div>
+    </div>
+  </div>
+  <script src="message.js"></script>
+</body>
+</html>

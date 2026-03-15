@@ -1,0 +1,13 @@
+{
+  "name": "labmonitor-deploy-tests",
+  "version": "1.0.0",
+  "description": "Test utilities for LabMonitor deploy (load & smoke)",
+  "private": true,
+  "scripts": {
+    "sfu-load": "node load-test-sfu.js"
+  },
+  "dependencies": {
+    "socket.io-client": "^4.7.2",
+    "yargs": "^17.7.2"
+  }
+}

@@ -1,0 +1,46 @@
+name: Build Windows Agent
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - deploy/automation-clean
+
+jobs:
+  build-win:
+    name: Build LabMonitor Agent (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: |
+          cd labmonitor-agent-app
+          npm ci
+
+      - name: Rebuild native modules (electron-rebuild)
+        run: |
+          cd labmonitor-agent-app
+          npx electron-rebuild -f --module-dir=./node_modules -w keytar || echo 'Warning: keytar rebuild failed'
+          npx electron-rebuild -f --module-dir=./node_modules -w sharp || echo 'Warning: sharp rebuild failed'
+
+      - name: Build Windows installer (NSIS)
+        env:
+          CI: true
+        run: |
+          cd labmonitor-agent-app
+          npm run build:win
+
+      - name: Upload dist artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: labmonitor-agent-windows-dist
+          path: labmonitor-agent-app/dist/**
+          retention-days: 7

@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Icywall LockStep Agent - Setup Wizard</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #333;
+    }
+
+    .wizard-container {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      width: 92%;
+      max-width: 720px;
+      overflow: hidden;
+      animation: slideIn 0.4s ease-out;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .wizard-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 26px 30px 20px;
+      text-align: center;
+    }
+    .wizard-header h1 { font-size: 1.7rem; margin-bottom: 6px; }
+    .wizard-header p  { opacity: 0.88; font-size: 0.9rem; }
+
+    .progress-bar  { height: 4px; background: rgba(255,255,255,0.25); }
+    .progress-fill {
+      height: 100%; background: white;
+      transition: width 0.35s ease;
+      width: 33.33%;
+    }
+
+    /* step pills */
+    .step-pills {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 0 6px;
+      background: #fafafa;
+      border-bottom: 1px solid #eee;
+    }
+    .pill {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem; font-weight: 700;
+      background: #e0e0e0; color: #999;
+      transition: all 0.3s;
+    }
+    .pill.active  { background: #667eea; color: white; }
+    .pill.done    { background: #28a745; color: white; }
+
+    .wizard-body { padding: 32px 36px 28px; }
+
+    .step { display: none; animation: fadeIn 0.25s ease; }
+    .step.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateX(16px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    .step-header { margin-bottom: 24px; }
+    .step-header h2 { color: #667eea; font-size: 1.35rem; margin-bottom: 8px; }
+    .step-header p  { color: #666; font-size: 0.9rem; line-height: 1.5; }
+
+    .form-group { margin-bottom: 20px; }
+    .form-group label {
+      display: block; margin-bottom: 6px;
+      font-weight: 600; color: #444; font-size: 0.9rem;
+    }
+    .input-row { display: flex; gap: 10px; }
+    .input-row input { flex: 1; }
+
+    .form-group input,
+    .form-group select {
+      width: 100%; padding: 11px 14px;
+      border: 2px solid #e0e0e0; border-radius: 8px;
+      font-size: 0.95rem; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: none; border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102,126,234,0.12);
+    }
+    .form-group input.valid   { border-color: #28a745; }
+    .form-group input.invalid { border-color: #dc3545; }
+    .form-group small { display: block; margin-top: 5px; color: #888; font-size: 0.8rem; }
+
+    /* ── Scan / Test row ── */
+    .action-row { display: flex; gap: 10px; margin-top: 10px; }
+    .btn-scan {
+      flex: 1; padding: 10px 14px;
+      background: #17a2b8; color: white;
+      border: none; border-radius: 8px;
+      font-size: 0.88rem; font-weight: 600;
+      cursor: pointer; transition: background 0.2s;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-scan:hover  { background: #138496; }
+    .btn-scan:disabled { background: #adb5bd; cursor: not-allowed; }
+
+    .btn-test {
+      flex: 1; padding: 10px 14px;
+      background: #28a745; color: white;
+      border: none; border-radius: 8px;
+      font-size: 0.88rem; font-weight: 600;
+      cursor: pointer; transition: background 0.2s;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-test:hover  { background: #218838; }
+    .btn-test:disabled { background: #adb5bd; cursor: not-allowed; }
+
+    /* ── Scan progress ── */
+    .scan-progress {
+      display: none;
+      background: #f0f9ff;
+      border: 1px solid #bee5eb;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-top: 10px;
+      font-size: 0.83rem;
+      color: #0c5460;
+    }
+    .scan-progress.visible { display: block; }
+    .scan-dots { display: inline-block; animation: dots 1.2s infinite; }
+    @keyframes dots {
+      0%   { content: '.';   }
+      33%  { content: '..';  }
+      66%  { content: '...'; }
+    }
+
+    /* ── Status messages ── */
+    .status-message {
+      padding: 11px 14px; border-radius: 8px;
+      margin-top: 12px; display: none;
+      font-size: 0.88rem; line-height: 1.4;
+      animation: slideDown 0.2s ease;
+    }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .status-message.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; display: block; }
+    .status-message.error   { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; display: block; }
+    .status-message.info    { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; display: block; }
+    .status-message.warning { background: #fff3cd; color: #856404; border: 1px solid #ffc107; display: block; }
+
+    /* ── Checkboxes ── */
+    .checkbox-group { display: flex; align-items: center; margin-bottom: 12px; }
+    .checkbox-group input[type="checkbox"] { width: auto; margin-right: 10px; cursor: pointer; }
+    .checkbox-group label { margin-bottom: 0; cursor: pointer; font-weight: normal; font-size: 0.9rem; }
+
+    /* ── Summary grid (step 1) ── */
+    .summary-grid { display: grid; gap: 12px; }
+    .summary-item {
+      background: #f8f9fa; padding: 13px 15px;
+      border-radius: 8px; border-left: 4px solid #667eea;
+    }
+    .summary-item strong { display: block; color: #667eea; margin-bottom: 4px; font-size: 0.82rem; }
+    .summary-item span   { color: #444; font-size: 0.95rem; }
+
+    /* ── Buttons ── */
+    .button-group {
+      display: flex; justify-content: space-between;
+      margin-top: 28px; gap: 12px;
+    }
+    button {
+      padding: 11px 28px; border: none; border-radius: 8px;
+      font-size: 0.95rem; font-weight: 600;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white; flex: 1;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(102,126,234,0.35); }
+    .btn-primary:disabled { background: #ccc; cursor: not-allowed; transform: none; box-shadow: none; }
+    .btn-secondary { background: #f0f0f0; color: #666; }
+    .btn-secondary:hover { background: #e0e0e0; }
+
+    .info-box {
+      background: #f0fdf4; border: 1px solid #86efac;
+      border-radius: 8px; padding: 12px; margin-bottom: 16px;
+      font-size: 0.83rem; color: #166534; line-height: 1.5;
+    }
+
+    .loading {
+      display: inline-block; width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-radius: 50%; border-top-color: white;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .step-indicator { text-align: center; color: #aaa; margin-top: 16px; font-size: 0.82rem; }
+
+    .welcome-icon { text-align: center; font-size: 3.5rem; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <div class="wizard-container">
+    <div class="wizard-header">
+      <img src="lockstep-logo.png" alt="Icywall LockStep" style="width:56px;height:56px;border-radius:10px;margin-bottom:10px;">
+      <h1>Icywall LockStep Agent Setup</h1>
+      <p>Connect this device to your Icywall LockStep backend server — icywall.tech</p>
+    </div>
+
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressBar"></div>
+    </div>
+
+    <!-- Step pills -->
+    <div class="step-pills">
+      <div class="pill active" id="pill1">1</div>
+      <div class="pill" id="pill2">2</div>
+      <div class="pill" id="pill3">3</div>
+    </div>
+
+    <div class="wizard-body">
+
+      <!-- ═══════════════ STEP 1: Welcome ═══════════════ -->
+      <div class="step active" id="step1">
+        <div class="welcome-icon">👋</div>
+        <div class="step-header">
+          <h2>Welcome to Icywall LockStep Agent</h2>
+          <p>This wizard will connect this device to your backend server in 3 simple steps.<br>
+          You can re-run this wizard at any time from the system tray or by typing <code>icywall-open --setup</code> in a terminal.</p>
+        </div>
+
+        <div class="summary-grid">
+          <div class="summary-item">
+            <strong>Device ID</strong>
+            <span id="deviceIdDisplay">Loading…</span>
+          </div>
+          <div class="summary-item">
+            <strong>Hostname</strong>
+            <span id="hostnameDisplay">Loading…</span>
+          </div>
+          <div class="summary-item">
+            <strong>Platform</strong>
+            <span id="platformDisplay">Loading…</span>
+          </div>
+        </div>
+
+        <div class="button-group">
+          <button class="btn-secondary" onclick="window.electronAPI.closeWindow()">Cancel</button>
+          <button class="btn-primary" onclick="nextStep()">Get Started →</button>
+        </div>
+        <div class="step-indicator">Step 1 of 3</div>
+      </div>
+
+      <!-- ═══════════════ STEP 2: Backend Config ═══════════════ -->
+      <div class="step" id="step2">
+        <div class="step-header">
+          <h2>🔌 Connect to Backend Server</h2>
+          <p>Enter the <strong>IP address</strong> of the computer running the Icywall LockStep backend, or let the wizard find it automatically.</p>
+        </div>
+
+        <!-- Auto-discover -->
+        <div class="form-group">
+          <label>Auto-Discovery</label>
+          <div class="action-row">
+            <button class="btn-scan" id="scanBtn" onclick="scanNetwork()">
+              <span id="scanBtnText">🔍 Scan Network</span>
+            </button>
+          </div>
+          <div class="scan-progress" id="scanProgress">
+            <strong>Scanning local network…</strong>
+            <span class="scan-dots" id="scanDots"></span><br>
+            <span id="scanDetail" style="opacity:0.8;">Probing common server addresses on your subnet</span>
+          </div>
+        </div>
+
+        <!-- Manual entry -->
+        <div class="form-group">
+          <label for="backendHost">Backend Server IP / Hostname <span style="color:#dc3545">*</span></label>
+          <div class="input-row">
+            <input type="text" id="backendHost" placeholder="e.g. 192.168.1.100 or admin-pc"
+              oninput="onBackendHostInput()">
+            <input type="number" id="backendPort" value="4000" min="1" max="65535"
+              style="width:90px;flex:none;" title="Port">
+          </div>
+          <small>Type the server's LAN IP address (check <strong>ipconfig</strong> on the server). Default port is 4000.</small>
+        </div>
+
+        <!-- Test -->
+        <div class="action-row">
+          <button class="btn-test" id="testBtn" onclick="testConnection()">
+            <span id="testBtnText">🔗 Test Connection</span>
+          </button>
+        </div>
+
+        <div class="status-message" id="connectionStatus"></div>
+
+        <!-- Lab name -->
+        <div class="form-group" style="margin-top:20px;">
+          <label for="labName">Lab Name <span style="color:#dc3545">*</span></label>
+          <input type="text" id="labName" placeholder="e.g. Computer Lab 1, Physics Lab, Library">
+          <small>Identifies this lab in the admin dashboard</small>
+        </div>
+
+        <div class="button-group">
+          <button class="btn-secondary" onclick="previousStep()">← Back</button>
+          <button class="btn-primary" id="nextToStep3" onclick="nextStep()" disabled>Next →</button>
+        </div>
+        <div class="step-indicator">Step 2 of 3</div>
+      </div>
+
+      <!-- ═══════════════ STEP 3: Device Settings ═══════════════ -->
+      <div class="step" id="step3">
+        <div class="step-header">
+          <h2>⚙️ Device Settings</h2>
+          <p>Set a name for this device and configure how the agent runs.</p>
+        </div>
+
+        <div class="form-group">
+          <label for="deviceName">Device Name <span style="color:#dc3545">*</span></label>
+          <input type="text" id="deviceName" placeholder="e.g. Lab-PC-01, Student-Computer-5">
+          <small>Unique name shown in the admin dashboard</small>
+        </div>
+
+        <div class="form-group">
+          <label>Agent Options</label>
+          <div class="checkbox-group">
+            <input type="checkbox" id="autoConnect" checked>
+            <label for="autoConnect">Auto-connect to backend on startup</label>
+          </div>
+          <div class="checkbox-group">
+            <input type="checkbox" id="startMinimized" checked>
+            <label for="startMinimized">Start minimized to system tray</label>
+          </div>
+          <div class="checkbox-group">
+            <input type="checkbox" id="startOnBoot" checked>
+            <label for="startOnBoot">Start automatically when computer boots</label>
+          </div>
+          <div class="checkbox-group">
+            <input type="checkbox" id="enableNotifications">
+            <label for="enableNotifications">Enable desktop notifications</label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="updateInterval">Monitoring Interval</label>
+          <select id="updateInterval">
+            <option value="5000">Every 5 seconds (Recommended)</option>
+            <option value="10000">Every 10 seconds</option>
+            <option value="30000">Every 30 seconds</option>
+            <option value="60000">Every 60 seconds</option>
+          </select>
+        </div>
+
+        <div class="info-box">
+          🔐 <strong>Admin Password:</strong> Default password is <code>LabMonitor@2026!</code> — change it after setup from the agent settings window.
+        </div>
+
+        <div class="button-group">
+          <button class="btn-secondary" onclick="previousStep()">← Back</button>
+          <button class="btn-primary" id="completeBtn" onclick="completeSetup()">✓ Complete Setup</button>
+        </div>
+        <div class="step-indicator">Step 3 of 3</div>
+      </div>
+
+    </div><!-- /wizard-body -->
+  </div><!-- /wizard-container -->
+
+  <script>
+    let currentStep = 1;
+    let connectionVerified = false; // true once a successful test-connection returns
+    const TOTAL_STEPS = 3;
+
+    // ── Helpers ────────────────────────────────────────────────────────────
+    function getFullBackendUrl() {
+      const host = document.getElementById('backendHost').value.trim();
+      const port = document.getElementById('backendPort').value.trim() || '4000';
+      if (!host) return '';
+      if (/^https?:\/\//i.test(host)) return host;
+      return `http://${host}:${port}`;
+    }
+
+    function setField(id, value) {
+      if (value) document.getElementById(id).value = value;
+    }
+
+    function showStatus(type, message) {
+      const el = document.getElementById('connectionStatus');
+      el.className = `status-message ${type}`;
+      el.innerHTML = message;
+    }
+
+    function updateProgress() {
+      const pct = (currentStep / TOTAL_STEPS) * 100;
+      document.getElementById('progressBar').style.width = pct + '%';
+      for (let i = 1; i <= TOTAL_STEPS; i++) {
+        const pill = document.getElementById(`pill${i}`);
+        pill.className = 'pill' +
+          (i === currentStep ? ' active' : '') +
+          (i < currentStep  ? ' done'   : '');
+      }
+    }
+
+    function onBackendHostInput() {
+      // Reset verification when user changes the host
+      connectionVerified = false;
+      document.getElementById('nextToStep3').disabled = true;
+      document.getElementById('backendHost').className = '';
+      const el = document.getElementById('connectionStatus');
+      if (el.classList.contains('success')) {
+        el.className = 'status-message';
+        el.innerHTML = '';
+      }
+    }
+
+    // ── Navigation ─────────────────────────────────────────────────────────
+    function nextStep() {
+      if (currentStep === 2) {
+        if (!connectionVerified) {
+          showStatus('error', '⚠️ Please test the connection first and confirm it succeeds.');
+          return;
+        }
+        const labName = document.getElementById('labName').value.trim();
+        if (!labName) {
+          showStatus('error', '⚠️ Please enter a lab name.');
+          return;
+        }
+      }
+
+      document.getElementById(`step${currentStep}`).classList.remove('active');
+      currentStep++;
+      document.getElementById(`step${currentStep}`).classList.add('active');
+      updateProgress();
+    }
+
+    function previousStep() {
+      document.getElementById(`step${currentStep}`).classList.remove('active');
+      currentStep--;
+      document.getElementById(`step${currentStep}`).classList.add('active');
+      updateProgress();
+    }
+
+    // ── Network Scan ───────────────────────────────────────────────────────
+    async function scanNetwork() {
+      const scanBtn  = document.getElementById('scanBtn');
+      const scanText = document.getElementById('scanBtnText');
+      const scanProg = document.getElementById('scanProgress');
+      const scanDetail = document.getElementById('scanDetail');
+
+      scanBtn.disabled = true;
+      scanText.innerHTML = '<div class="loading"></div> Scanning…';
+      scanProg.classList.add('visible');
+      scanDetail.textContent = 'Probing common server addresses on your subnet — this may take ~10 seconds';
+
+      const dotIntervalMsgs = [
+        'Checking 192.168.x.x addresses…',
+        'Trying gateway addresses…',
+        'Scanning common server ports…',
+        'Checking cached server IPs…',
+        'Almost there…',
+      ];
+      let msgIdx = 0;
+      const msgInterval = setInterval(() => {
+        scanDetail.textContent = dotIntervalMsgs[msgIdx++ % dotIntervalMsgs.length];
+      }, 2500);
+
+      try {
+        const result = await window.electronAPI.scanNetwork();
+        clearInterval(msgInterval);
+
+        if (result && result.success && result.url) {
+          // Parse out host & port from discovered URL
+          try {
+            const parsed = new URL(result.url);
+            document.getElementById('backendHost').value = parsed.hostname;
+            document.getElementById('backendPort').value = parsed.port || '4000';
+          } catch (_) {
+            document.getElementById('backendHost').value = result.url;
+          }
+          scanProg.innerHTML = `✅ <strong>Found backend at ${result.url}</strong> — click "Test Connection" to verify.`;
+          scanProg.style.background = '#d4edda'; scanProg.style.borderColor = '#c3e6cb'; scanProg.style.color = '#155724';
+          document.getElementById('backendHost').className = 'valid';
+        } else {
+          scanProg.innerHTML = `❌ <strong>No backend found automatically.</strong> Please enter the server IP manually and click "Test Connection".`;
+          scanProg.style.background = '#fff3cd'; scanProg.style.borderColor = '#ffc107'; scanProg.style.color = '#856404';
+        }
+      } catch (err) {
+        clearInterval(msgInterval);
+        scanProg.innerHTML = `⚠️ Scan error: ${err.message || err}`;
+        scanProg.style.background = '#f8d7da'; scanProg.style.borderColor = '#f5c6cb'; scanProg.style.color = '#721c24';
+      } finally {
+        scanBtn.disabled = false;
+        scanText.textContent = '🔍 Scan Network';
+        scanProg.classList.add('visible'); // keep visible
+      }
+    }
+
+    // ── Test Connection ────────────────────────────────────────────────────
+    async function testConnection() {
+      const url = getFullBackendUrl();
+      if (!url) {
+        showStatus('error', '⚠️ Please enter a server IP address first.');
+        return;
+      }
+      try { new URL(url); } catch (_) {
+        showStatus('error', '⚠️ Invalid format — enter an IP (192.168.1.x) or hostname.');
+        return;
+      }
+
+      const testBtn  = document.getElementById('testBtn');
+      const testText = document.getElementById('testBtnText');
+      testBtn.disabled = true;
+      testText.innerHTML = '<div class="loading"></div> Testing…';
+      showStatus('info', `Connecting to ${url} …`);
+
+      try {
+        const result = await window.electronAPI.testConnection(url);
+        if (result && result.success) {
+          const verStr = result.version ? ` (v${result.version})` : '';
+          showStatus('success', `✅ Connected successfully to <strong>${result.url || url}</strong>${verStr}`);
+          connectionVerified = true;
+          document.getElementById('nextToStep3').disabled = false;
+          document.getElementById('backendHost').className = 'valid';
+          // Update the input with the resolved URL in case http fallback was used
+          if (result.url) {
+            try {
+              const p = new URL(result.url);
+              document.getElementById('backendHost').value = p.hostname;
+              document.getElementById('backendPort').value = p.port || '4000';
+            } catch (_) {}
+          }
+        } else {
+          const errMsg = (result && result.error) ? result.error : 'Unknown error';
+          showStatus('error', `❌ Connection failed: <strong>${errMsg}</strong><br><small>Check that the backend is running and the IP is correct.</small>`);
+          connectionVerified = false;
+          document.getElementById('nextToStep3').disabled = true;
+          document.getElementById('backendHost').className = 'invalid';
+        }
+      } catch (err) {
+        showStatus('error', `❌ ${err.message || err}`);
+        connectionVerified = false;
+        document.getElementById('nextToStep3').disabled = true;
+      } finally {
+        testBtn.disabled = false;
+        testText.textContent = '🔗 Test Connection';
+      }
+    }
+
+    // ── Complete Setup ─────────────────────────────────────────────────────
+    async function completeSetup() {
+      const deviceName = document.getElementById('deviceName').value.trim();
+      const labName    = document.getElementById('labName').value.trim();
+      if (!deviceName) { alert('Please enter a device name.'); return; }
+      if (!labName)    { alert('Please go back to Step 2 and enter a lab name.'); return; }
+
+      const btn = document.getElementById('completeBtn');
+      btn.disabled = true;
+      btn.textContent = 'Saving…';
+
+      try {
+        const config = {
+          backendUrl:          getFullBackendUrl(),
+          labName,
+          deviceName,
+          autoConnect:         document.getElementById('autoConnect').checked,
+          startMinimized:      document.getElementById('startMinimized').checked,
+          startOnBoot:         document.getElementById('startOnBoot').checked,
+          enableNotifications: document.getElementById('enableNotifications').checked,
+          updateInterval:      parseInt(document.getElementById('updateInterval').value),
+          setupCompleted:      true,
+        };
+
+        await window.electronAPI.saveSetupConfig(config);
+        alert('✅ Setup completed!\n\nThe agent will now connect to:\n' + config.backendUrl + '\n\nDefault admin password: LabMonitor@2026!\n(Change it from the agent settings window)');
+        window.electronAPI.completeSetup();
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = '✓ Complete Setup';
+        alert('Error saving setup: ' + (err.message || err));
+      }
+    }
+
+    // ── Init ───────────────────────────────────────────────────────────────
+    async function initWizard() {
+      // Load device info
+      try {
+        const [deviceId, deviceInfo] = await Promise.all([
+          window.electronAPI.getDeviceId(),
+          window.electronAPI.getDeviceInfo(),
+        ]);
+        document.getElementById('deviceIdDisplay').textContent  = deviceId || 'Unknown';
+        document.getElementById('hostnameDisplay').textContent  = (deviceInfo && deviceInfo.hostname)  || 'Unknown';
+        document.getElementById('platformDisplay').textContent  = (deviceInfo && deviceInfo.platform)  || 'Unknown';
+        document.getElementById('deviceName').value = (deviceInfo && deviceInfo.hostname) || '';
+      } catch (e) { console.error('Device info error:', e); }
+
+      // Pre-fill saved config so re-running setup doesn't lose existing values
+      try {
+        const stored = await window.electronAPI.getStoredConfig();
+        if (stored) {
+          if (stored.backendUrl && stored.backendUrl !== 'http://127.0.0.1:4000' && stored.backendUrl !== 'http://localhost:4000') {
+            try {
+              const p = new URL(stored.backendUrl);
+              document.getElementById('backendHost').value = p.hostname;
+              document.getElementById('backendPort').value = p.port || '4000';
+            } catch (_) {
+              document.getElementById('backendHost').value = stored.backendUrl;
+            }
+          }
+          if (stored.labName)    document.getElementById('labName').value    = stored.labName;
+          if (stored.deviceName) document.getElementById('deviceName').value = stored.deviceName;
+          if (typeof stored.autoConnect !== 'undefined')    document.getElementById('autoConnect').checked    = stored.autoConnect;
+          if (typeof stored.startMinimized !== 'undefined') document.getElementById('startMinimized').checked = stored.startMinimized;
+          if (typeof stored.startOnBoot !== 'undefined')    document.getElementById('startOnBoot').checked    = stored.startOnBoot;
+          if (stored.updateInterval) document.getElementById('updateInterval').value = stored.updateInterval;
+        }
+      } catch (e) { console.error('Stored config error:', e); }
+    }
+
+    window.addEventListener('DOMContentLoaded', initWizard);
+  </script>
+</body>
+</html>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #333;
+    }
+
+    .wizard-container {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      width: 90%;
+      max-width: 700px;
+      overflow: hidden;
+      animation: slideIn 0.5s ease-out;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .wizard-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 30px;
+      text-align: center;
+    }
+
+    .wizard-header h1 {
+      font-size: 2rem;
+      margin-bottom: 10px;
+    }
+
+    .wizard-header p {
+      opacity: 0.9;
+      font-size: 1rem;
+    }
+
+    .progress-bar {
+      height: 4px;
+      background: rgba(255, 255, 255, 0.3);
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: white;
+      transition: width 0.3s ease;
+      width: 33.33%;
+    }
+
+    .wizard-body {
+      padding: 40px;
+    }
+
+    .step {
+      display: none;
+      animation: fadeIn 0.3s ease-in;
+    }
+
+    .step.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateX(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    .step-header {
+      margin-bottom: 30px;
+    }
+
+    .step-header h2 {
+      color: #667eea;
+      font-size: 1.5rem;
+      margin-bottom: 10px;
+    }
+
+    .step-header p {
+      color: #666;
+      font-size: 0.95rem;
+    }
+
+    .form-group {
+      margin-bottom: 25px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: #444;
+      font-size: 0.95rem;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 12px 15px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 1rem;
+      transition: all 0.3s ease;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+    .form-group small {
+      display: block;
+      margin-top: 5px;
+      color: #888;
+      font-size: 0.85rem;
+    }
+
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+
+    .checkbox-group input[type="checkbox"] {
+      width: auto;
+      margin-right: 10px;
+      cursor: pointer;
+    }
+
+    .checkbox-group label {
+      margin-bottom: 0;
+      cursor: pointer;
+      font-weight: normal;
+    }
+
+    .button-group {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 40px;
+      gap: 15px;
+    }
+
+    button {
+      padding: 12px 30px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      flex: 1;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-primary:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-secondary {
+      background: #f0f0f0;
+      color: #666;
+    }
+
+    .btn-secondary:hover {
+      background: #e0e0e0;
+    }
+
+    .btn-test {
+      background: #28a745;
+      color: white;
+      margin-top: 10px;
+      width: 100%;
+    }
+
+    .btn-test:hover {
+      background: #218838;
+    }
+
+    .status-message {
+      padding: 12px 15px;
+      border-radius: 8px;
+      margin-top: 15px;
+      display: none;
+      animation: slideDown 0.3s ease;
+    }
+
+    @keyframes slideDown {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .status-message.success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+      display: block;
+    }
+
+    .status-message.error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+      display: block;
+    }
+
+    .status-message.info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border: 1px solid #bee5eb;
+      display: block;
+    }
+
+    .summary-grid {
+      display: grid;
+      gap: 15px;
+    }
+
+    .summary-item {
+      background: #f8f9fa;
+      padding: 15px;
+      border-radius: 8px;
+      border-left: 4px solid #667eea;
+    }
+
+    .summary-item strong {
+      display: block;
+      color: #667eea;
+      margin-bottom: 5px;
+      font-size: 0.9rem;
+    }
+
+    .summary-item span {
+      color: #444;
+      font-size: 1rem;
+    }
+
+    .welcome-icon {
+      text-align: center;
+      font-size: 4rem;
+      margin-bottom: 20px;
+    }
+
+    .loading {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .step-indicator {
+      text-align: center;
+      color: #888;
+      margin-top: 20px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wizard-container">
+    <div class="wizard-header">
+      <img src="lockstep-logo.png" alt="Icywall LockStep" style="width:64px;height:64px;border-radius:12px;margin-bottom:12px;">
+      <h1>Icywall LockStep Agent Setup</h1>
+      <p>Let's get you connected — icywall.tech</p>
+    </div>
+
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressBar"></div>
+    </div>
+
+    <div class="wizard-body">
+      <!-- Step 1: Welcome -->
+      <div class="step active" id="step1">
+        <div class="welcome-icon">👋</div>
+        <div class="step-header">
+          <h2>Welcome to Icywall LockStep Agent</h2>
+          <p>This wizard will help you configure the agent to connect to your Icywall LockStep backend server.</p>
+        </div>
+
+        <div class="summary-grid">
+          <div class="summary-item">
+            <strong>Device ID</strong>
+            <span id="deviceIdDisplay">Loading...</span>
+          </div>
+          <div class="summary-item">
+            <strong>Hostname</strong>
+            <span id="hostnameDisplay">Loading...</span>
+          </div>
+          <div class="summary-item">
+            <strong>Platform</strong>
+            <span id="platformDisplay">Loading...</span>
+          </div>
+        </div>
+
+        <div class="button-group">
+          <button class="btn-secondary" onclick="window.electronAPI.closeWindow()">Cancel</button>
+          <button class="btn-primary" onclick="nextStep()">Get Started →</button>
+        </div>
+
+        <div class="step-indicator">Step 1 of 3</div>
+      </div>
+
+      <!-- Step 2: Backend Configuration -->
+      <div class="step" id="step2">
+        <div class="step-header">
+          <h2>🔌 Backend Configuration</h2>
+          <p>Enter your Icywall LockStep backend server details to establish connection.</p>
+        </div>
+
+        <div class="form-group">
+          <label for="backendUrl">Backend Server IP/URL *</label>
+          <input 
+            type="text" 
+            id="backendUrl" 
+            placeholder="192.168.1.100 or admin-pc"
+          >
+          <small>Enter the IP address or hostname of the admin computer running Icywall LockStep backend</small>
+        </div>
+
+        <div class="form-group">
+          <label for="backendPort">Port</label>
+          <input 
+            type="number" 
+            id="backendPort" 
+            placeholder="4000"
+            value="4000"
+            min="1"
+            max="65535"
+          >
+          <small>Default port is 4000</small>
+        </div>
+
+        <div class="form-group">
+          <label for="labName">Lab Name *</label>
+          <input 
+            type="text" 
+            id="labName" 
+            placeholder="e.g., Computer Lab 1, Physics Lab, Library"
+          >
+          <small>Enter the name of the lab where this device is located</small>
+        </div>
+
+        <button class="btn-test" onclick="testConnection()">
+          <span id="testButtonText">🔍 Test Connection</span>
+        </button>
+
+        <div class="status-message" id="connectionStatus"></div>
+
+        <div class="button-group">
+          <button class="btn-secondary" onclick="previousStep()">← Back</button>
+          <button class="btn-primary" id="nextToStep3" onclick="nextStep()" disabled>Next →</button>
+        </div>
+
+        <div class="step-indicator">Step 2 of 3</div>
+      </div>
+
+      <!-- Step 3: Additional Settings (Final Step) -->
+      <div class="step" id="step3">
+        <div class="step-header">
+          <h2>⚙️ Device Settings</h2>
+          <p>Configure your device name and agent behavior.</p>
+        </div>
+
+        <div class="form-group">
+          <label for="deviceName">Device Name *</label>
+          <input 
+            type="text" 
+            id="deviceName" 
+            placeholder="e.g., Lab-PC-01, Student-Computer-5"
+            required
+          >
+          <small>A unique name to identify this device in the dashboard (will use hostname if not changed)</small>
+        </div>
+
+        <div class="form-group">
+          <label>Agent Options</label>
+          <div class="checkbox-group">
+            <input type="checkbox" id="autoConnect" checked>
+            <label for="autoConnect">Auto-connect on startup</label>
+          </div>
+          <div class="checkbox-group">
+            <input type="checkbox" id="startMinimized" checked>
+            <label for="startMinimized">Start minimized to system tray</label>
+          </div>
+          <div class="checkbox-group">
+            <input type="checkbox" id="startOnBoot" checked>
+            <label for="startOnBoot">Start automatically when computer boots</label>
+          </div>
+          <div class="checkbox-group">
+            <input type="checkbox" id="enableNotifications">
+            <label for="enableNotifications">Enable desktop notifications</label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="updateInterval">Monitoring Interval</label>
+          <select id="updateInterval">
+            <option value="5000">Every 5 seconds (Recommended)</option>
+            <option value="10000">Every 10 seconds</option>
+            <option value="30000">Every 30 seconds</option>
+            <option value="60000">Every 60 seconds</option>
+          </select>
+          <small>How often to send system metrics to the backend</small>
+        </div>
+
+        <div class="info-box" style="background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 12px; margin-bottom: 16px;">
+          <p style="margin: 0; color: #166534; font-size: 0.85rem;">
+            🔐 <strong>Admin Password:</strong> A default admin password has been set for this agent. 
+            You can change it later from the agent settings window.
+          </p>
+        </div>
+
+        <div class="button-group">
+          <button class="btn-secondary" onclick="previousStep()">← Back</button>
+          <button class="btn-primary" onclick="completeSetup()">Complete Setup ✓</button>
+        </div>
+
+        <div class="step-indicator">Step 3 of 3</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentStep = 1;
+    let backendUrlValid = false;
+    const TOTAL_STEPS = 3;
+
+    // Toggle password fields visibility - removed (no password step)
+    document.addEventListener('DOMContentLoaded', () => {
+      // Password step removed - default password is set automatically
+    });
+
+    // Initialize wizard
+    async function initWizard() {
+      try {
+        const deviceId = await window.electronAPI.getDeviceId();
+        const deviceInfo = await window.electronAPI.getDeviceInfo();
+
+        document.getElementById('deviceIdDisplay').textContent = deviceId || 'Unknown';
+        document.getElementById('hostnameDisplay').textContent = deviceInfo.hostname || 'Unknown';
+        document.getElementById('platformDisplay').textContent = deviceInfo.platform || 'Unknown';
+        
+        // Pre-fill device name with hostname
+        document.getElementById('deviceName').value = deviceInfo.hostname || '';
+      } catch (error) {
+        console.error('Error initializing wizard:', error);
+      }
+    }
+
+    function updateProgress() {
+      const progress = (currentStep / TOTAL_STEPS) * 100;
+      document.getElementById('progressBar').style.width = progress + '%';
+    }
+
+    function getFullBackendUrl() {
+      const host = document.getElementById('backendUrl').value.trim();
+      const port = document.getElementById('backendPort').value.trim() || '4000';
+      
+      if (!host) return '';
+      
+      // If already has http:// or https://, use as-is but append port if needed
+      if (host.startsWith('http://') || host.startsWith('https://')) {
+        return host;
+      }
+      
+      // Otherwise construct the URL
+      return `http://${host}:${port}`;
+    }
+
+    function nextStep() {
+      if (currentStep === 2) {
+        const labName = document.getElementById('labName').value.trim();
+        
+        if (!backendUrlValid) {
+          showStatus('error', 'Please test the connection first and ensure it\'s successful.');
+          return;
+        }
+        
+        if (!labName) {
+          showStatus('error', 'Please enter a lab name.');
+          return;
+        }
+      }
+
+      const currentStepEl = document.getElementById(`step${currentStep}`);
+      currentStep++;
+      const nextStepEl = document.getElementById(`step${currentStep}`);
+
+      if (currentStepEl) currentStepEl.classList.remove('active');
+      if (nextStepEl) nextStepEl.classList.add('active');
+
+      updateProgress();
+    }
+
+    function previousStep() {
+      const currentStepEl = document.getElementById(`step${currentStep}`);
+      currentStep--;
+      const prevStepEl = document.getElementById(`step${currentStep}`);
+
+      if (currentStepEl) currentStepEl.classList.remove('active');
+      if (prevStepEl) prevStepEl.classList.add('active');
+
+      updateProgress();
+    }
+
+    async function testConnection() {
+      const backendUrl = getFullBackendUrl();
+
+      if (!backendUrl) {
+        showStatus('error', 'Please enter a backend server IP or hostname');
+        return;
+      }
+
+      // Validate URL format
+      try {
+        new URL(backendUrl);
+      } catch (e) {
+        showStatus('error', 'Invalid URL format. Please enter a valid IP address or hostname');
+        return;
+      }
+
+      // Show loading state
+      const testButton = document.getElementById('testButtonText');
+      const originalText = testButton.innerHTML;
+      testButton.innerHTML = '<div class="loading"></div> Testing...';
+
+      try {
+        const result = await window.electronAPI.testConnection(backendUrl);
+
+        if (result.success) {
+          showStatus('success', `✓ Connected successfully! Backend version: ${result.version || 'Unknown'}`);
+          backendUrlValid = true;
+          document.getElementById('nextToStep3').disabled = false;
+        } else {
+          showStatus('error', `✗ Connection failed: ${result.error || 'Unknown error'}`);
+          backendUrlValid = false;
+          document.getElementById('nextToStep3').disabled = true;
+        }
+      } catch (error) {
+        showStatus('error', `✗ Connection failed: ${error.message}`);
+        backendUrlValid = false;
+        document.getElementById('nextToStep3').disabled = true;
+      } finally {
+        testButton.innerHTML = originalText;
+      }
+    }
+
+    function showStatus(type, message) {
+      const statusEl = document.getElementById('connectionStatus');
+      statusEl.className = `status-message ${type}`;
+      statusEl.textContent = message;
+    }
+
+    async function completeSetup() {
+      const deviceName = document.getElementById('deviceName').value.trim();
+      const labName = document.getElementById('labName').value.trim();
+      
+      if (!deviceName) {
+        alert('Please enter a device name.');
+        return;
+      }
+      
+      if (!labName) {
+        alert('Please go back to Step 2 and enter a lab name.');
+        return;
+      }
+      
+      // No password step - default password is set automatically by main process
+      
+      try {
+        const config = {
+          backendUrl: getFullBackendUrl(),
+          labName: labName,
+          deviceName: deviceName,
+          autoConnect: document.getElementById('autoConnect').checked,
+          startMinimized: document.getElementById('startMinimized').checked,
+          startOnBoot: document.getElementById('startOnBoot').checked,
+          enableNotifications: document.getElementById('enableNotifications').checked,
+          updateInterval: parseInt(document.getElementById('updateInterval').value),
+          setupCompleted: true
+        };
+
+        // Save configuration
+        await window.electronAPI.saveSetupConfig(config);
+
+        // Show success message briefly
+        alert('✓ Setup completed successfully!\\n\\nThe agent will now connect to your backend server.\\n\\nDefault admin password: LockStep@2026!\\n(You can change this in agent settings)');
+
+        // Close wizard and open main window
+        window.electronAPI.completeSetup();
+
+      } catch (error) {
+        alert('Error completing setup: ' + error.message);
+      }
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', initWizard);
+  </script>
+</body>
+</html>

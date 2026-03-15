@@ -1,0 +1,125 @@
+++ file mode 100644
+name: CI Build & ASAR Hash
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build unpacked for platform (to compute ASAR)
+        run: |
+          set -e
+          echo "Building unpacked app to compute ASAR..."
+          if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then
+            npx electron-builder --linux --dir
+          elif [ "${{ matrix.os }}" = "macos-latest" ]; then
+            npx electron-builder --mac --dir
+          else
+            npx electron-builder --win --dir
+          fi
+
+      - name: Compute ASAR SHA256 from unpacked build (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          set -e
+          echo "Searching for app.asar in dist/..."
+          ASAR_PATH=$(find dist -type f -name 'app.asar' | head -n1 || true)
+          if [ -z "$ASAR_PATH" ]; then
+            echo "No app.asar found in dist; searching unpacked output"
+            ASAR_PATH=$(find . -type f -name 'app.asar' | head -n1 || true)
+          fi
+          if [ -z "$ASAR_PATH" ]; then
+            echo "No app.asar found. Skipping ASAR hash generation.";
+            exit 0;
+          fi
+          HASH=$(sha256sum "$ASAR_PATH" | awk '{print $1}')
+          mkdir -p build
+          echo "$HASH" > build/asar.sha256
+          echo "$HASH" > dist/asar.sha256
+          echo "ASAR_PATH=$ASAR_PATH"
+          echo "ASAR_SHA256=$HASH"
+
+      - name: Compute ASAR SHA256 from unpacked build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $asar = Get-ChildItem -Path . -Recurse -Filter app.asar -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $asar) { Write-Host 'No app.asar found. Skipping ASAR hash generation.'; exit 0 }
+          $hash = Get-FileHash -Algorithm SHA256 $asar.FullName
+          New-Item -ItemType Directory -Force -Path build | Out-Null
+          $out = Join-Path -Path (Join-Path $PWD 'build') -ChildPath 'asar.sha256'
+          $hash.Hash | Out-File -FilePath $out -Encoding ascii
+          $distOut = Join-Path -Path (Join-Path $PWD 'dist') -ChildPath 'asar.sha256'
+          $hash.Hash | Out-File -FilePath $distOut -Encoding ascii
+          Write-Host "ASAR_PATH=$($asar.FullName)"
+          Write-Host "ASAR_SHA256=$($hash.Hash)"
+
+      - name: Inject ASAR hash into build.extraResources
+        run: |
+          node -e "const fs=require('fs');const p=require('./package.json');p.build=p.build||{};p.build.extraResources=p.build.extraResources||[];if(!p.build.extraResources.includes('build/asar.sha256'))p.build.extraResources.push('build/asar.sha256');fs.writeFileSync('package.json',JSON.stringify(p,null,2));console.log('Updated package.json with extraResources')"
+
+      - name: Build final installers (includes asar.sha256)
+        run: |
+          set -e
+          echo "Building final installers (will include build/asar.sha256 as extraResources)"
+          npx electron-builder
+
+      - name: Upload artifacts (installers + asar.sha256)
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-artifacts-${{ matrix.os }}
+          path: |
+            dist/**
+            dist/asar.sha256
+
+      - name: Bundle installers + ASAR hash
+        run: |
+          set -e
+          cd dist
+          BUNDLE_NAME="bundle-${{ matrix.os }}.zip"
+          if [ "${{ matrix.os }}" = "Windows" ] || [ "${{ matrix.os }}" = "windows-latest" ]; then
+            # On Windows runner this step will run in bash where zip is available; fallback to powershell if needed
+            if command -v zip >/dev/null 2>&1; then
+              zip -r "$BUNDLE_NAME" . -x "*/node_modules/*"
+            else
+              powershell -Command "Compress-Archive -Path * -DestinationPath $BUNDLE_NAME -Force"
+            fi
+          else
+            if command -v zip >/dev/null 2>&1; then
+              zip -r "$BUNDLE_NAME" . -x "*/node_modules/*"
+            else
+              tar -czf "$BUNDLE_NAME" .
+            fi
+          fi
+          echo "Created bundle: dist/$BUNDLE_NAME"
+
+      - name: Upload bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ matrix.os }}
+          path: dist/bundle-*.zip
+
+      - name: Cleanup node_modules (reduce runner disk)
+        if: always()
+        run: rm -rf node_modules

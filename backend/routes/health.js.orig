@@ -1,0 +1,298 @@
+const express = require('express');
+const router = express.Router();
+const mongoose = require('mongoose');
+const os = require('os');
+const logger = require('../utils/logger');
+const redisPubSub = require('../utils/redisPubSub');
+const connectionManager = require('../utils/connectionManager');
+const frameOptimizer = require('../utils/frameOptimizer');
+const { requireAuth, requireAdmin } = require('../middleware/auth');
+
+/**
+ * Get all non-internal IPv4 addresses of this server.
+ * Used by agents for cross-subnet discovery.
+ */
+function _getServerIps() {
+  try {
+    const interfaces = os.networkInterfaces();
+    const ips = [];
+    for (const addrs of Object.values(interfaces)) {
+      for (const addr of addrs) {
+        if (addr.family === 'IPv4' && !addr.internal) {
+          ips.push(addr.address);
+        }
+      }
+    }
+    return ips;
+  } catch (_) { return []; }
+}
+
+/**
+ * @route GET /health
+ * @desc Basic health check - always returns 200 OK
+ * @access Public
+ */
+router.get('/health', (req, res) => {
+  res.status(200).json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    service: 'lockstep-api'
+    // serverIps moved to authenticated /api/server-info endpoint for security
+  });
+});
+
+/**
+ * @route GET /health/ready
+ * @desc Readiness check - returns 200 only if all dependencies are ready
+ * @access Public
+ */
+router.get('/health/ready', async (req, res) => {
+  const checks = {
+    mongodb: 'unknown',
+    redis: 'unknown',
+    memory: 'ok'
+  };
+
+  let isReady = true;
+
+  // Check MongoDB
+  try {
+    if (mongoose.connection.readyState === 1) {
+      checks.mongodb = 'healthy';
+    } else {
+      checks.mongodb = 'unhealthy';
+      isReady = false;
+    }
+  } catch (error) {
+    checks.mongodb = 'error';
+    isReady = false;
+    logger.error({ error }, 'MongoDB health check failed');
+  }
+
+  // Check Redis (if configured)
+  try {
+    const redisStatus = redisPubSub.isConnected();
+    checks.redis = redisStatus ? 'healthy' : 'unavailable';
+    // Redis is optional, so don't fail readiness if not available
+  } catch (error) {
+    checks.redis = 'error';
+    logger.warn({ error }, 'Redis health check failed');
+  }
+
+  // Check memory usage
+  const memUsage = process.memoryUsage();
+  const memUsedMB = Math.round(memUsage.heapUsed / 1024 / 1024);
+  const memTotalMB = Math.round(memUsage.heapTotal / 1024 / 1024);
+  checks.memory = {
+    used: `${memUsedMB}MB`,
+    total: `${memTotalMB}MB`,
+    percentage: Math.round((memUsedMB / memTotalMB) * 100)
+  };
+
+  if (memUsedMB / memTotalMB > 0.9) {
+    checks.memory.status = 'warning';
+  }
+
+  const statusCode = isReady ? 200 : 503;
+
+  res.status(statusCode).json({
+    status: isReady ? 'ready' : 'not_ready',
+    timestamp: new Date().toISOString(),
+    checks,
+    uptime: process.uptime(),
+    service: 'lockstep-api',
+    version: process.env.npm_package_version || '1.0.0'
+  });
+});
+
+/**
+ * @route GET /health/live
+ * @desc Liveness check - returns 200 if service is alive (for Kubernetes)
+ * @access Public
+ */
+router.get('/health/live', (req, res) => {
+  res.status(200).json({
+    status: 'alive',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    service: 'lockstep-api'
+  });
+});
+
+/**
+ * @route GET /health/metrics
+ * @desc System metrics for monitoring
+ * @access Admin only (authenticated)
+ */
+router.get('/health/metrics', requireAuth, requireAdmin, (req, res) => {
+  const memUsage = process.memoryUsage();
+  const cpuUsage = process.cpuUsage();
+
+  res.json({
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    memory: {
+      rss: `${Math.round(memUsage.rss / 1024 / 1024)}MB`,
+      heapTotal: `${Math.round(memUsage.heapTotal / 1024 / 1024)}MB`,
+      heapUsed: `${Math.round(memUsage.heapUsed / 1024 / 1024)}MB`,
+      external: `${Math.round(memUsage.external / 1024 / 1024)}MB`
+    },
+    cpu: {
+      user: cpuUsage.user,
+      system: cpuUsage.system
+    },
+    connections: {
+      mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+      redis: redisPubSub.isConnected() ? 'connected' : 'disconnected'
+    }
+  });
+});
+
+/**
+ * @route GET /health/broadcast-stats
+ * @desc Broadcast WebSocket statistics for scalability monitoring
+ * @access Admin only (authenticated)
+ */
+router.get('/health/broadcast-stats', requireAuth, requireAdmin, (req, res) => {
+  try {
+    const connectionMetrics = connectionManager.getMetrics();
+    const optimizerMetrics = frameOptimizer.getMetrics();
+    
+    // Get broadcast server stats if available
+    let broadcastStats = null;
+    if (global.broadcastWebSocketServer && global.broadcastWebSocketServer.getBroadcastStats) {
+      broadcastStats = global.broadcastWebSocketServer.getBroadcastStats();
+    }
+
+    res.json({
+      timestamp: new Date().toISOString(),
+      status: 'ok',
+      
+      // Connection Manager Stats
+      connections: {
+        total: connectionMetrics.totalConnections,
+        peak: connectionMetrics.peakConnections,
+        activeRooms: connectionMetrics.activeRooms,
+        connectionAttempts: connectionMetrics.connectionAttempts,
+        connectionRejections: connectionMetrics.connectionRejections,
+        droppedFrames: connectionMetrics.droppedFrames,
+        slowClients: connectionMetrics.slowClients,
+        messagesRelayed: connectionMetrics.messagesRelayed,
+        bytesRelayed: connectionMetrics.bytesRelayed,
+        bytesMB: Math.round(connectionMetrics.bytesRelayed / 1024 / 1024 * 100) / 100,
+        byRoom: connectionMetrics.connectionsByRoom
+      },
+      
+      // Frame Optimizer Stats
+      optimizer: {
+        framesProcessed: optimizerMetrics.framesProcessed,
+        framesSkipped: optimizerMetrics.framesSkipped,
+        skipRatio: optimizerMetrics.framesProcessed > 0 
+          ? Math.round(optimizerMetrics.framesSkipped / (optimizerMetrics.framesProcessed + optimizerMetrics.framesSkipped) * 100) 
+          : 0,
+        compressionEnabled: optimizerMetrics.compressionEnabled,
+        compressionRatio: Math.round(optimizerMetrics.compressionRatio * 100),
+        avgProcessingTimeMs: Math.round(optimizerMetrics.avgProcessingTime * 100) / 100,
+        bytesOriginal: optimizerMetrics.bytesOriginal,
+        bytesCompressed: optimizerMetrics.bytesCompressed,
+        bytesSavedMB: Math.round((optimizerMetrics.bytesOriginal - optimizerMetrics.bytesCompressed) / 1024 / 1024 * 100) / 100,
+        rooms: optimizerMetrics.rooms
+      },
+      
+      // Full broadcast stats if available
+      broadcasts: broadcastStats,
+      
+      // System resources
+      system: {
+        uptime: process.uptime(),
+        memory: {
+          heapUsedMB: Math.round(process.memoryUsage().heapUsed / 1024 / 1024),
+          heapTotalMB: Math.round(process.memoryUsage().heapTotal / 1024 / 1024),
+          rssMB: Math.round(process.memoryUsage().rss / 1024 / 1024)
+        }
+      },
+      
+      // Scalability recommendations
+      recommendations: generateScalabilityRecommendations(connectionMetrics, optimizerMetrics)
+    });
+  } catch (error) {
+    logger.error({ error }, 'Error getting broadcast stats');
+    res.status(500).json({
+      status: 'error',
+      message: error.message
+    });
+  }
+});
+
+/**
+ * Generate scalability recommendations based on current metrics
+ */
+function generateScalabilityRecommendations(connectionMetrics, optimizerMetrics) {
+  const recommendations = [];
+  
+  // Check if approaching connection limits
+  if (connectionMetrics.totalConnections > 150) {
+    recommendations.push({
+      type: 'warning',
+      message: 'High connection count. Consider enabling Redis for horizontal scaling.',
+      metric: 'connections',
+      value: connectionMetrics.totalConnections
+    });
+  }
+  
+  // Check for slow clients
+  if (connectionMetrics.slowClients > connectionMetrics.totalConnections * 0.1) {
+    recommendations.push({
+      type: 'warning',
+      message: 'Many slow clients detected. Consider reducing frame quality or rate.',
+      metric: 'slowClients',
+      value: connectionMetrics.slowClients
+    });
+  }
+  
+  // Check frame skip ratio
+  const skipRatio = optimizerMetrics.framesProcessed > 0 
+    ? optimizerMetrics.framesSkipped / (optimizerMetrics.framesProcessed + optimizerMetrics.framesSkipped) 
+    : 0;
+  if (skipRatio > 0.2) {
+    recommendations.push({
+      type: 'info',
+      message: 'High frame skip ratio. Adaptive quality is working to reduce load.',
+      metric: 'skipRatio',
+      value: Math.round(skipRatio * 100) + '%'
+    });
+  }
+  
+  // Check memory usage
+  const memUsed = process.memoryUsage().heapUsed / 1024 / 1024;
+  if (memUsed > 500) {
+    recommendations.push({
+      type: 'warning',
+      message: 'High memory usage. Consider increasing heap size or adding more instances.',
+      metric: 'memoryMB',
+      value: Math.round(memUsed)
+    });
+  }
+  
+  // Check dropped frames
+  if (connectionMetrics.droppedFrames > 1000) {
+    recommendations.push({
+      type: 'info',
+      message: 'Frames being dropped to maintain performance. This is expected under load.',
+      metric: 'droppedFrames',
+      value: connectionMetrics.droppedFrames
+    });
+  }
+  
+  if (recommendations.length === 0) {
+    recommendations.push({
+      type: 'ok',
+      message: 'System is running within normal parameters.'
+    });
+  }
+  
+  return recommendations;
+}
+
+module.exports = router;

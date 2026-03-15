@@ -1,0 +1,54 @@
+name: Build Electron installers
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches:
+      - deploy/automation-clean
+
+jobs:
+  build-windows:
+    name: Build Windows installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      - name: Install dependencies
+        run: |
+          cd labmonitor-agent-app
+          npm ci
+      - name: Build (Windows)
+        run: |
+          cd labmonitor-agent-app
+          npm run build:win
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: labmonitor-agent-windows
+          path: labmonitor-agent-app/dist/**
+
+  build-linux:
+    name: Build Linux installer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      - name: Install dependencies
+        run: |
+          cd labmonitor-agent-app
+          npm ci
+      - name: Build (Linux)
+        run: |
+          cd labmonitor-agent-app
+          npm run build:linux
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: labmonitor-agent-linux
+          path: labmonitor-agent-app/dist/**

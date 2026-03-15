@@ -1,0 +1,9 @@
+{
+  "name": "labmonitor-scripts",
+  "version": "1.0.0",
+  "description": "Testing and utility scripts for LabMonitor",
+  "dependencies": {
+    "socket.io-client": "^4.7.0",
+    "mediasoup-client": "^3.6.0"
+  }
+}

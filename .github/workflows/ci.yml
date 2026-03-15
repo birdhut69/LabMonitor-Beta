@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, deploy/automation-clean, deploy/automation ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  backend-tests:
+    name: Backend — lint & tests
+    runs-on: ubuntu-latest
+
+    services:
+      mongo:
+        image: mongo:6.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ ping: 1 })'" --health-interval=5s --health-timeout=5s --health-retries=5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Cache backend node modules
+        uses: actions/cache@v4
+        with:
+          path: backend/node_modules
+          key: ${{ runner.os }}-backend-${{ hashFiles('backend/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-backend-
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Run backend lint (if available)
+        working-directory: backend
+        run: |
+          if npm run -s lint --silent >/dev/null 2>&1; then
+            npm run lint --silent
+          else
+            echo "No lint script defined, skipping"
+          fi
+
+      - name: Run backend tests
+        working-directory: backend
+        env:
+          NODE_ENV: test
+        run: |
+          npm test --silent
+
+      - name: Run npm audit and fail on high/critical
+        working-directory: backend
+        run: |
+          npm audit --json > audit.json || true
+          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('audit.json'));const v=j.metadata&&j.metadata.vulnerabilities?j.metadata.vulnerabilities:{}; if((v.critical||0)>0||(v.high||0)>0){console.error('High or critical vulnerabilities found:',v); process.exit(1);} console.log('No high/critical vulnerabilities:',v);"
+
+  lightweight-frontend:
+    name: Frontend — lint, test & build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Cache frontend node modules
+        uses: actions/cache@v4
+        with:
+          path: frontend/node_modules
+          key: ${{ runner.os }}-frontend-${{ hashFiles('frontend/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-frontend-
+
+      - name: Install frontend deps
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run frontend lint
+        working-directory: frontend
+        run: npx eslint src/ --max-warnings 100
+
+      - name: Run frontend tests
+        working-directory: frontend
+        run: npx vitest run --reporter=verbose
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build --if-present
+
+      - name: Run npm audit and fail on high/critical
+        working-directory: frontend
+        run: |
+          npm audit --json > audit.json || true
+          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('audit.json'));const v=j.metadata&&j.metadata.vulnerabilities?j.metadata.vulnerabilities:{}; if((v.critical||0)>0||(v.high||0)>0){console.error('High or critical vulnerabilities found:',v); process.exit(1);} console.log('No high/critical vulnerabilities:',v);"
+
+  agent-tests:
+    name: Agent — tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Cache agent node modules
+        uses: actions/cache@v4
+        with:
+          path: labmonitor-agent-app/node_modules
+          key: ${{ runner.os }}-agent-${{ hashFiles('labmonitor-agent-app/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-agent-
+
+      - name: Install agent deps
+        working-directory: labmonitor-agent-app
+        run: npm ci
+
+      - name: Run agent tests
+        working-directory: labmonitor-agent-app
+        run: npx jest --verbose
+
+      - name: Run npm audit and fail on high/critical
+        working-directory: labmonitor-agent-app
+        run: |
+          # Only audit production dependencies - devDependencies (webpack-obfuscator) have known unfixable issues
+          npm audit --omit=dev --json > audit.json || true
+          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('audit.json'));const v=j.metadata&&j.metadata.vulnerabilities?j.metadata.vulnerabilities:{}; if((v.critical||0)>0||(v.high||0)>0){console.error('High or critical vulnerabilities found:',v); process.exit(1);} console.log('No high/critical vulnerabilities:',v);"

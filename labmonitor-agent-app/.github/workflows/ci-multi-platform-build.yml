@@ -1,0 +1,64 @@
+name: CI Multi-Platform Build (unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: [ 'v*' ]
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        arch: [x64, arm64]
+
+    env:
+      # For beta/unsigned builds we skip runtime signature enforcement on device
+      LABMONITOR_SKIP_SIGNATURE_ENFORCEMENT: 'true'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prepare skip_signature marker
+        run: |
+          mkdir -p build
+          echo "beta" > build/skip_signature
+
+      - name: Compute ASAR SHA256 (best-effort)
+        run: |
+          node scripts/write_asar_hash.js || echo "write_asar_hash skipped"
+
+      - name: Build for platform/arch
+        run: |
+          echo "Building on $RUNNER_OS for arch ${{ matrix.arch }}"
+          if [ "${{ matrix.os }}" = "macos-latest" ]; then
+            npx electron-builder --mac --${{ matrix.arch }} --publish=never || true
+          elif [ "${{ matrix.os }}" = "windows-latest" ]; then
+            npx electron-builder --win --${{ matrix.arch }} --publish=never || true
+          else
+            npx electron-builder --linux --${{ matrix.arch }} --publish=never || true
+          fi
+        shell: bash
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-artifacts-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            dist/**
+            build/asar.sha256
+
+    # Notes:
+    # - This workflow produces unsigned builds suitable for BETA/testing. For production,
+    #   provide signing credentials and use the signing workflow.
+    # - macOS builds run on macos-latest and will produce .dmg/.zip; Windows runs on Windows runners.

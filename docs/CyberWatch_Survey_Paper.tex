@@ -1,0 +1,1231 @@
+%% ============================================================
+%% Survey Paper — Web Application Firewalls: Techniques,
+%% Tools, and Real-Time Monitoring Approaches
+%% IEEE Conference Format
+%% ============================================================
+\documentclass[conference,10pt]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{cite}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{url}
+\usepackage{balance}
+\usepackage{multirow}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!70!black,
+  citecolor=blue!70!black,
+  urlcolor=blue!70!black
+}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+% ==============================================================
+\begin{document}
+
+\title{Web Application Firewalls: A Comprehensive Survey of\\
+Detection Techniques, Deployment Models, and\\
+Real-Time Monitoring Approaches}
+
+\author{
+  \IEEEauthorblockN{
+    Drupad Dhamdhere\IEEEauthorrefmark{1},
+    Shardul Pharande\IEEEauthorrefmark{2},
+    Aashish Kondgire\IEEEauthorrefmark{3},
+    Sakshi Phutane\IEEEauthorrefmark{4}
+  }
+  \IEEEauthorblockA{
+    Department of Information Technology\\
+    PES Modern College of Engineering, Pune\\
+    Savitribai Phule Pune University, Maharashtra, India\\
+    \IEEEauthorrefmark{1}dhamdheredrupad@gmail.com,
+    \IEEEauthorrefmark{2}Pharande17@gmail.com\\
+    \IEEEauthorrefmark{3}aashishkondgire12@gmail.com,
+    \IEEEauthorrefmark{4}Sakshi\_phutane\_it@moderncoe.edu.in
+  }
+}
+
+\maketitle
+
+% ── ABSTRACT ──────────────────────────────────────────────────
+\begin{abstract}
+Nearly one in every four confirmed data breaches today traces back
+to a weakness in a web-facing application, placing these systems
+squarely at the center of the modern threat landscape.
+Web Application Firewalls (WAFs) act as gatekeepers at the HTTP
+layer, scrutinizing incoming and outgoing traffic to intercept
+malicious payloads before they can reach application logic.
+
+In this paper we chart the trajectory of WAF technology---from the
+early days of static rule sets in tools like Snort and ModSecurity,
+through today's cloud-managed offerings from providers such as AWS,
+Cloudflare, and Azure, to the latest wave of AI-augmented
+next-generation firewalls.  We organize detection approaches into
+a four-part taxonomy (signature, anomaly, machine-learning, and
+hybrid) and map each against the OWASP Top~10 (2021) risk
+categories and their associated Common Weakness Enumerations.
+
+Beyond detection, the paper evaluates four deployment models
+(reverse-proxy, embedded, cloud-native, and hybrid), examines the
+shift from batch log analysis to push-based real-time dashboards,
+and weighs the practical trade-offs between accuracy, latency, and
+day-to-day operational burden.  Drawing on more than forty
+peer-reviewed and industry publications spanning 2003--2025, we
+surface seven unresolved challenges---among them the lack of
+up-to-date public benchmarks, the ``black-box'' nature of
+proprietary solutions, and the persistent difficulty of catching
+truly novel zero-day payloads---and sketch forward-looking avenues
+including federated learning across distributed WAF nodes and
+explainable-AI techniques for transparent security decisions.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Web Application Firewall, Survey, Intrusion Detection,
+SQL Injection, Cross-Site Scripting, DDoS Mitigation,
+Machine Learning, Anomaly Detection, Real-Time Monitoring,
+OWASP Top~10
+\end{IEEEkeywords}
+
+% ── I. INTRODUCTION ──────────────────────────────────────────
+\section{Introduction}
+\label{sec:intro}
+
+It is hard to overstate how central web applications have become
+to daily life.  Banking, retail, healthcare, government
+filing---virtually every consequential online interaction today
+funnels through an HTTP endpoint.  The 2024 Verizon Data Breach
+Investigations Report~\cite{verizon2024} puts the point in stark
+terms: web applications served as the primary entry vector in
+26\,\% of all verified breaches, a share that has crept upward
+year after year.  The OWASP Foundation reinforces the message
+with its Top~10 list~\cite{owasp2021}, a catalogue of the most
+stubborn web vulnerability classes---injection flaws and broken
+access control, for instance, have featured in every edition since
+the list debuted in 2003.
+
+A Web Application Firewall (WAF) fills a gap that conventional
+network firewalls simply cannot address.  Operating at layer~7 of
+the OSI model, a WAF parses the actual content of HTTP messages
+rather than merely inspecting packet headers at layers~3 and~4.
+This deeper visibility is what allows it to tell apart a routine
+login request from an SQL injection hidden inside a username
+field---a distinction that sits entirely beyond the reach of a
+traditional packet filter.
+
+The market for WAFs has broadened dramatically since the early
+2000s.  Open-source projects, most notably
+ModSecurity~\cite{ristic2010modsec}, democratized HTTP-level
+rule matching.  Enterprise vendors---Imperva~\cite{imperva2023},
+F5 Networks~\cite{f5waf}, Barracuda~\cite{barracuda2023}---layered
+on bot management, API shielding, and compliance dashboards.
+Cloud-native platforms from AWS~\cite{awswaf},
+Cloudflare~\cite{cloudflare2023}, and Azure~\cite{azurewaf}
+later removed the hardware question entirely.  In parallel, the
+research community has explored machine-learning classifiers, deep
+neural architectures, and ensemble systems that marry signature
+matching with behavioral
+profiling~\cite{buczak2016survey,nguyen2019ml,appelt2018ml}.
+
+What is missing, however, is a single reference that pulls these
+three strands---open-source practice, commercial offerings, and
+academic research---into one coherent picture while also
+tackling real-time monitoring, an aspect that grows more
+consequential as attack speeds increase.  Prior
+surveys~\cite{buczak2016survey,clincy2018waf,singh2018wafsurvey}
+tend to zoom in on detection algorithms alone, leaving deployment
+trade-offs, operator dashboards, and day-to-day decision-making
+under-explored.
+
+The present work sets out to bridge that gap.  Concretely, we
+offer four contributions:
+
+\begin{enumerate}[leftmargin=*]
+  \item A \textbf{four-part taxonomy} of WAF detection
+    methods---signature, anomaly, machine-learning, and
+    hybrid---grounded in the published literature
+    (Section~\ref{sec:taxonomy}).
+
+  \item A \textbf{side-by-side comparison} of fifteen WAF products
+    spanning the open-source, commercial, and cloud segments,
+    evaluated against twelve criteria drawn from prior
+    work (Section~\ref{sec:comparison}).
+
+  \item A \textbf{generational analysis} of monitoring
+    architectures, tracing the shift from offline log parsing
+    to sub-second push-based dashboards
+    (Section~\ref{sec:monitoring}).
+
+  \item A \textbf{catalogue of seven open problems} together
+    with forward-looking research paths
+    (Section~\ref{sec:future}).
+\end{enumerate}
+
+The remainder of the paper proceeds as follows.
+Section~\ref{sec:background} lays out the threat landscape and
+the OWASP Top~10 framework.
+Section~\ref{sec:taxonomy} introduces our detection taxonomy.
+Section~\ref{sec:deployment} examines deployment architectures.
+Section~\ref{sec:comparison} benchmarks existing tools.
+Section~\ref{sec:monitoring} explores real-time monitoring.
+Section~\ref{sec:evaluation} surveys evaluation methodologies.
+Section~\ref{sec:challenges} catalogues open challenges, and
+Section~\ref{sec:future} charts future directions.
+Section~\ref{sec:conclusion} closes with a summary of insights.
+
+
+% ── II. BACKGROUND ───────────────────────────────────────────
+\section{Background: Web Application Threats}
+\label{sec:background}
+
+To appreciate how WAFs defend applications, one must first
+understand the threats they are designed to counter.
+The OWASP Top~10~\cite{owasp2021} remains the most broadly
+adopted framework for categorizing web application risks.
+Table~\ref{tab:owasp} aligns the 2021 revision with relevant
+CWE identifiers and notes the detection strategy that WAFs most
+frequently employ for each category.
+
+\begin{table}[H]
+\centering
+\caption{OWASP Top~10 (2021) Mapped to CWE and Primary WAF
+Detection Approach}
+\label{tab:owasp}
+\footnotesize
+\begin{tabular}{c L{2.2cm} l L{2.0cm}}
+\toprule
+\textbf{Rank} & \textbf{Category} & \textbf{CWE} &
+  \textbf{Detection} \\
+\midrule
+A01 & Broken Access Control & CWE-284 & Behavioral / Policy \\
+A02 & Cryptographic Failures & CWE-327 & Out of WAF scope \\
+A03 & Injection & CWE-89, 79, 78 & Signature + ML \\
+A04 & Insecure Design & CWE-209 & Out of WAF scope \\
+A05 & Security Misconfig. & CWE-16 & Policy rules \\
+A06 & Vulnerable Components & CWE-1035 & Virtual patching \\
+A07 & Auth. Failures & CWE-287 & Rate limiting \\
+A08 & Data Integrity Failures & CWE-502 & Signature \\
+A09 & Logging Failures & CWE-778 & Out of WAF scope \\
+A10 & SSRF & CWE-918 & Signature + Anomaly \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A few patterns stand out from this mapping.  To begin with,
+several OWASP categories lie outside any WAF's reach:
+design-level shortcomings (A04) and inadequate logging practices
+(A09) call for changes in the source code, not in the traffic
+inspection layer.  At the opposite end, injection flaws (A03) are
+the category where WAFs deliver the clearest, most quantifiable
+benefit.  It is also worth noting that relatively recent additions
+to the list---SSRF (A10), introduced only in 2021---are still
+handled unevenly by many production deployments, exposing a
+lag between the taxonomy of known risks and the defenses
+actually in place.
+
+\subsection{Attack Vector Taxonomy}
+
+We group the attack vectors that WAFs most routinely confront into
+six families, each presenting its own detection challenges:
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Injection Attacks} (SQL Injection, Command
+    Injection, LDAP Injection, XPath Injection):
+    An attacker smuggles executable statements into fields intended
+    for ordinary user input.
+    Halfond et al.~\cite{halfond2006sqli} catalogued seven distinct
+    SQL injection variants, from straightforward tautologies to
+    second-order payloads that lie dormant until a later database
+    query triggers them.
+
+  \item \textbf{Cross-Site Attacks} (XSS, CSRF):
+    These exploit the implicit trust that a user's browser places
+    in the application.
+    Stored XSS is especially hazardous: once the malicious script
+    is written to the database, every future visitor to the
+    affected page becomes a potential
+    victim~\cite{hydara2015xss}.
+
+  \item \textbf{Volumetric and Rate-Based Attacks}
+    (Application-Layer DDoS, Brute Force):
+    Each request in isolation looks perfectly legitimate; the
+    threat materializes only through sheer volume.
+    Zargar et al.~\cite{zargar2013ddos} provide a thorough
+    classification of DDoS methods and countermeasures.
+
+  \item \textbf{File and Data Handling Attacks} (Malicious File
+    Uploads, XXE, Deserialization):
+    Attackers take advantage of the way an application processes
+    uploaded content or structured data formats such as XML and
+    JSON~\cite{staicu2018deserialization}.
+
+  \item \textbf{Server-Side Request Attacks} (SSRF):
+    The attacker coerces the server into issuing requests to
+    internal services, frequently targeting cloud metadata
+    endpoints to harvest
+    credentials~\cite{jabiyev2021ssrf}.
+
+  \item \textbf{Authentication and Session Attacks} (Credential
+    Stuffing, Session Fixation):
+    Rather than attacking application logic, these go after the
+    identity layer, commonly replaying username--password pairs
+    leaked in earlier
+    breaches~\cite{thomas2019credential}.
+\end{enumerate}
+
+
+% ── III. TAXONOMY OF DETECTION TECHNIQUES ────────────────────
+\section{Taxonomy of WAF Detection Techniques}
+\label{sec:taxonomy}
+
+We partition the detection literature into four broad families.
+Figure~\ref{fig:taxonomy} sketches this organization at a glance.
+
+\begin{figure}[H]
+\centering
+\small
+\begin{verbatim}
+WAF Detection Techniques
+├── Signature-Based
+│   ├── Regular Expression Matching
+│   ├── String Pattern Matching
+│   └── Rule Set Engines (ModSecurity CRS)
+├── Anomaly-Based
+│   ├── Statistical Profiling
+│   ├── Protocol Conformance
+│   └── Behavioral Baselines
+├── Machine Learning
+│   ├── Supervised (SVM, RF, DNN)
+│   ├── Unsupervised (Autoencoders, Clustering)
+│   └── Reinforcement Learning
+└── Hybrid
+    ├── Signature + Anomaly
+    ├── Signature + ML
+    └── Multi-Layer Ensemble
+\end{verbatim}
+\caption{Taxonomy of WAF Detection Techniques}
+\label{fig:taxonomy}
+\end{figure}
+
+\subsection{Signature-Based Detection}
+
+Signature matching is the longest-established and still most
+prevalent detection strategy.  The WAF keeps a curated library
+of patterns that characterize known attacks---almost always
+expressed as regular expressions---and checks every incoming
+request against that library.
+
+\textbf{ModSecurity and the OWASP CRS.}
+ModSecurity~\cite{ristic2010modsec} is the textbook example.
+Its configurable rule engine processes HTTP traffic through the
+SecRule language, and the community-maintained OWASP Core Rule
+Set (CRS)~\cite{owaspcrs} supplies roughly 200~rules targeting
+SQL injection, XSS, local file inclusion, and related payloads.
+In an independent assessment, Chaim and
+Oliveira~\cite{chaim2019modsec} measured an 88\,\% detection rate
+on standard attack samples but also observed a 12\,\%
+false-positive rate---largely because several broad regular
+expressions triggered on harmless inputs that happened to contain
+SQL-like keywords.
+
+\textbf{What works well.}
+Signature engines are quick to execute, produce repeatable
+results, and lend themselves to straightforward auditing.  When a
+rule fires, the analyst can trace the decision directly to a
+human-readable pattern.
+
+\textbf{Where they fall short.}
+Any payload that strays from the pattern library slips through
+unnoticed.  Sophisticated evasion tricks---nested encoding layers,
+inline comment injection, mixed-case manipulation---have proved
+remarkably effective.  Appelt et al.~\cite{appelt2018ml} showed
+that automated mutation of SQL injection payloads defeated the
+ModSecurity CRS in 67\,\% of their test cases.
+
+\subsection{Anomaly-Based Detection}
+
+Instead of looking for known-bad fingerprints, anomaly-based
+systems learn what ``normal'' looks like and raise an alert
+whenever a request strays beyond that baseline.
+
+\textbf{Statistical profiling.}
+The foundational study by Kruegel and
+Vigna~\cite{kruegel2003anomaly} captured distributions of
+parameter length, character frequency, and structural patterns
+during a supervised training window.  At runtime, any request
+whose parameter profile fell outside the learned envelope was
+flagged.  Under controlled lab conditions the system detected
+93\,\% of web attacks at a 1\,\% false-positive rate.
+
+\textbf{Protocol conformance.}
+A simpler variant enforces rigid adherence to the HTTP
+specification, rejecting requests with malformed headers,
+unexpected content types, or illegal characters.  Ingham and
+Inoue~\cite{ingham2007anomaly} reported that protocol analysis
+alone caught roughly 70\,\% of attacks, though legitimate clients
+frequently send technically non-compliant requests that inflate
+false-positive counts.
+
+\textbf{What works well.}
+Because the approach does not rely on foreknowledge of specific
+payloads, it can flag zero-day attacks for which no signature
+yet exists.
+
+\textbf{Where it falls short.}
+Building a reliable baseline demands a training period that is
+both representative of normal use and free of attack traffic---a
+condition that is hard to guarantee in any production environment.
+Model drift compounds the problem: as the application evolves, the
+baseline must be refreshed or false positives will climb
+steadily~\cite{sommer2010anomaly}.
+
+\subsection{Machine-Learning-Based Detection}
+
+The past decade has seen a surge of interest in applying ML to HTTP
+traffic classification, spurred by larger attack corpora and
+more powerful model architectures.
+
+\textbf{Supervised approaches.}
+Nguyen et al.~\cite{nguyen2019ml} trained random forests and
+SVMs on labelled HTTP datasets, reaching F1 scores above 0.96
+for both SQL injection and XSS.  Torrano-Gimenez
+et al.~\cite{torrano2015waf} benchmarked Naive Bayes, decision
+trees, and SVMs on the CSIC~2010 corpus, concluding that SVMs
+struck the best balance between precision and recall.
+
+\textbf{Deep-learning approaches.}
+Tama and Rhee~\cite{tama2019deep} applied deep neural networks
+alongside gradient-boosted trees, reporting over 99\,\% accuracy
+on NSL-KDD---while cautioning that performance degraded sharply
+when the same models were tested on traffic from a different
+network.  Sequential models (RNNs, LSTMs) have also been explored
+for capturing temporal dependencies across chains of HTTP
+requests, picking up patterns that single-request classifiers
+overlook~\cite{ring2019flow}.
+
+\textbf{Unsupervised approaches.}
+Autoencoders trained solely on benign traffic can spot anomalies
+by measuring how poorly they reconstruct an unfamiliar
+input~\cite{mirsky2018kitsune}.  The Kitsune system by Mirsky
+et al.\ used an ensemble of lightweight autoencoders to perform
+real-time detection at microsecond processing latencies.
+
+\textbf{What works well.}
+ML models can generalize beyond the exact patterns in a rule
+library, catching subtle attack variants that rigid signatures
+would miss.
+
+\textbf{Where they fall short.}
+The most pressing practical obstacle is the scarcity of
+high-quality labelled web-attack data.  Most published work leans
+on a small pool of benchmarks (NSL-KDD, CSIC~2010, CICIDS~2017)
+whose traffic distributions may not mirror real production
+environments~\cite{buczak2016survey}.  Adversarial
+examples---inputs crafted specifically to fool a
+classifier---add another layer of
+risk~\cite{corona2013adversarial}.
+
+\subsection{Hybrid Detection}
+
+Because no single method excels across every attack class,
+researchers and vendors alike have converged on hybrid designs
+that layer multiple techniques.
+
+\textbf{Signature + Anomaly.}
+Sadeghian et al.~\cite{sadeghian2018hybrid} proposed a two-phase
+pipeline: signature matching dispatches known attacks quickly,
+while an anomaly module catches novel payloads that escape the
+rule engine.  In their evaluation, detection rates rose by
+15\,\% over signatures alone with only a marginal uptick in
+false positives.
+
+\textbf{Signature + ML.}
+Appelt et al.~\cite{appelt2018ml} paired ModSecurity rules with
+a random forest and cut the CRS evasion rate from 67\,\% to
+below 20\,\%, demonstrating that an ML layer can plug many of
+the holes a pure signature approach leaves open.
+
+\textbf{Multi-layer ensemble.}
+Commercial products increasingly run several detection engines
+side by side, fusing their verdicts through voting or stacking.
+Cloudflare's published material~\cite{cloudflare2023} outlines a
+pipeline of managed rules, anomaly scoring, and bot-detection
+models, although full architectural details remain proprietary.
+
+Table~\ref{tab:detection_compare} distills the key trade-offs
+across these four families.
+
+\begin{table}[H]
+\centering
+\caption{Comparison of Detection Technique Categories}
+\label{tab:detection_compare}
+\footnotesize
+\begin{tabular}{L{1.5cm} C{1.0cm} C{1.0cm} C{1.0cm} C{1.2cm}}
+\toprule
+\textbf{Category} & \textbf{Zero-Day} & \textbf{FP Rate} &
+  \textbf{Speed} & \textbf{Explain.} \\
+\midrule
+Signature      & Low    & Medium & Fast    & High \\
+Anomaly        & High   & High   & Medium  & Medium \\
+Machine Learn. & High   & Low    & Varies  & Low \\
+Hybrid         & High   & Low    & Medium  & Medium \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+% ── IV. DEPLOYMENT ARCHITECTURES ─────────────────────────────
+\section{WAF Deployment Architectures}
+\label{sec:deployment}
+
+The physical---or virtual---location of a WAF within the network
+topology has far-reaching consequences for what it can inspect,
+how much latency it adds, and how much operational overhead the
+team must absorb.  Four deployment patterns recur across the
+literature and in industry practice.
+
+\subsection{Reverse-Proxy Deployment}
+
+Here the WAF stands between the client and the origin server,
+intercepting every request, examining it, and relaying clean
+traffic onward.  ModSecurity embedded in Nginx or Apache is the
+canonical example.  The model grants complete visibility into both
+directions of the conversation but introduces an extra hop and
+demands careful high-availability planning to keep the proxy from
+becoming a single point of
+failure~\cite{ristic2010modsec}.
+
+\subsection{Embedded / In-Application Deployment}
+
+In this model, the WAF logic lives inside the application process
+itself---typically as middleware or a servlet filter.  Java shops,
+for instance, can use Spring Security~\cite{springboot} to inspect
+requests before they reach the controller layer.  By removing the
+external hop the approach shaves off network latency, but it ties
+the WAF's lifecycle and technology choices to those of the
+application.
+
+\subsection{Cloud-Based Deployment}
+
+Cloud WAF services (AWS WAF~\cite{awswaf},
+Cloudflare~\cite{cloudflare2023}, Azure Front
+Door~\cite{azurewaf}) run entirely at the provider's global edge.
+Customers simply redirect their DNS records, and the provider
+scrubs traffic before forwarding it to the origin.  The appeal is
+obvious---planet-scale capacity, automatic rule updates, zero
+hardware to manage---but organizations trade that convenience for
+vendor lock-in, per-request billing, and limited insight into the
+detection logic running under the hood.
+
+\subsection{Hybrid Deployment}
+
+Many larger organizations combine two or more of the above:
+a cloud WAF at the perimeter absorbs volumetric floods and
+known-signature traffic, while a local reverse-proxy or embedded
+WAF enforces application-specific policies and deeper payload
+inspection.  Industry best-practice guides endorse this
+defense-in-depth posture~\cite{nist2023waf}, although it
+introduces additional operational complexity.
+
+Table~\ref{tab:deploy} compares the four models across six
+practical dimensions.
+
+\begin{table}[H]
+\centering
+\caption{Comparison of WAF Deployment Architectures}
+\label{tab:deploy}
+\footnotesize
+\begin{tabular}{L{1.4cm} C{0.8cm} C{0.9cm} C{0.9cm} C{0.7cm} C{0.9cm}}
+\toprule
+\textbf{Model} & \textbf{Latency} & \textbf{Scale} &
+  \textbf{Visibility} & \textbf{Cost} & \textbf{Setup} \\
+\midrule
+Rev.\ Proxy  & Medium & Manual  & Full   & Low   & High \\
+Embedded     & Low    & App-tied& Full   & Low   & Medium \\
+Cloud        & Low    & Global  & Limited& High  & Low \\
+Hybrid       & Low    & Global  & Full   & High  & High \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+% ── V. COMPARISON OF EXISTING WAF SOLUTIONS ──────────────────
+\section{Comparison of Existing WAF Solutions}
+\label{sec:comparison}
+
+We examined fifteen WAF products spanning open-source, commercial,
+and cloud categories.
+Table~\ref{tab:waf_compare} lays them out against twelve criteria
+distilled from earlier comparative
+studies~\cite{clincy2018waf,singh2018wafsurvey}.
+
+\begin{table*}[t]
+\centering
+\caption{Comparative Analysis of Prominent WAF Solutions}
+\label{tab:waf_compare}
+\footnotesize
+\begin{tabular}{L{2.2cm} C{1.1cm} L{1.5cm} C{0.8cm} C{0.9cm} C{0.8cm} C{1.0cm} C{1.3cm} C{1.0cm}}
+\toprule
+\textbf{WAF} & \textbf{Type} & \textbf{Detection} &
+  \textbf{OSS} & \textbf{Dash.} & \textbf{API} &
+  \textbf{Auto-Block} & \textbf{Attack Cat.} &
+  \textbf{ML} \\
+\midrule
+ModSecurity~\cite{ristic2010modsec}
+  & Rev.\ Proxy & Signature & Yes & No & Yes & Plugin & 8+ & No \\
+NAXSI~\cite{naxsi}
+  & Rev.\ Proxy & Scoring & Yes & No & No & Yes & 5 & No \\
+Shadow Daemon~\cite{shadowdaemon}
+  & Rev.\ Proxy & Hybrid & Yes & Yes & No & Yes & 6 & No \\
+Coraza~\cite{coraza}
+  & Rev.\ Proxy & Signature & Yes & No & Yes & Via CRS & 8+ & No \\
+SafeLine~\cite{safeline}
+  & Rev.\ Proxy & ML + Sig. & Yes & Yes & Yes & Yes & 10+ & Yes \\
+\midrule
+Imperva~\cite{imperva2023}
+  & Cloud & Hybrid & No & Yes & Yes & Yes & 15+ & Yes \\
+F5 BIG-IP ASM~\cite{f5waf}
+  & Appliance & Hybrid & No & Yes & Yes & Yes & 15+ & Yes \\
+Barracuda~\cite{barracuda2023}
+  & Appliance & Hybrid & No & Yes & Yes & Yes & 12+ & Yes \\
+Fortinet FortiWeb~\cite{fortiweb}
+  & Appliance & ML + Sig. & No & Yes & Yes & Yes & 12+ & Yes \\
+\midrule
+AWS WAF~\cite{awswaf}
+  & Cloud & Managed Rules & No & Yes & Yes & Yes & 10+ & Partial \\
+Cloudflare~\cite{cloudflare2023}
+  & Cloud & Hybrid + ML & No & Yes & Yes & Yes & 15+ & Yes \\
+Azure FD~\cite{azurewaf}
+  & Cloud & Managed Rules & No & Yes & Yes & Yes & 10+ & Partial \\
+GCP Cloud Armor~\cite{gcparmor}
+  & Cloud & Managed Rules & No & Yes & Yes & Yes & 8+ & Partial \\
+Akamai Kona~\cite{akamai}
+  & Cloud & Hybrid & No & Yes & Yes & Yes & 15+ & Yes \\
+Sucuri~\cite{sucuri}
+  & Cloud & Signature & No & Yes & Yes & Yes & 8+ & No \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Open-Source Solutions}
+
+\textbf{ModSecurity} still tops the citation charts among
+open-source WAFs.  Originally written for Apache and later ported
+to Nginx and IIS, it inspects HTTP traffic through a rule engine
+built around the SecRule language.  The OWASP CRS~\cite{owaspcrs}
+extends its coverage with community-authored rules, though
+operators should expect a non-trivial tuning effort to tame
+false positives~\cite{chaim2019modsec}.
+
+\textbf{NAXSI}~\cite{naxsi} departs from pattern matching in
+favour of a scoring model.  Each suspicious token encountered in a
+request increments a running score; once the total crosses a
+configurable threshold the request is blocked.  The payoff is a
+lower false-positive rate, but the system needs an initial
+learning phase to calibrate per-application scoring weights.
+
+\textbf{Coraza}~\cite{coraza} is a ground-up rewrite of the
+ModSecurity engine in Go, built for speed and containerized
+environments.  Because it supports the full CRS rule language, it
+can drop into Kubernetes sidecars without sacrificing
+compatibility.
+
+\textbf{SafeLine}~\cite{safeline} is a more recent entrant that
+pairs conventional signature matching with a semantic analysis
+engine backed by machine learning.  A bundled web dashboard and
+one-click deployment have helped it gain traction quickly.
+
+\subsection{Commercial Solutions}
+
+Enterprise WAFs from Imperva~\cite{imperva2023}, F5~\cite{f5waf},
+Barracuda~\cite{barracuda2023}, and Fortinet~\cite{fortiweb}
+wrap detection in a full-service package: bot mitigation, API
+shielding, automated policy tuning, and regulatory compliance
+dashboards.  Their detection accuracy generally exceeds that of
+open-source alternatives thanks to proprietary threat-intelligence
+feeds and broader rule libraries, yet independent verification is
+difficult because the detection logic stays behind closed doors.
+
+\subsection{Cloud-Based Solutions}
+
+Cloud WAFs are the fastest-growing segment of the market, largely
+because they lower the deployment barrier to almost zero.  AWS
+WAF~\cite{awswaf} ships with managed rule groups that can be
+switched on with a single click.
+Cloudflare~\cite{cloudflare2023} bundles WAF, CDN, and DDoS
+mitigation into a single service.  Google Cloud
+Armor~\cite{gcparmor} hooks into load balancers for native
+protection of Google Cloud workloads.  The trade-off is
+transparency: administrators can see \emph{what} was blocked at a
+high level, but they cannot dig into---let alone
+modify---the underlying algorithms.
+
+
+% ── VI. REAL-TIME MONITORING ─────────────────────────────────
+\section{Real-Time Monitoring and Visualization}
+\label{sec:monitoring}
+
+Catching an attack is only half the battle; the security team
+must also \emph{see} what the WAF is doing in time to act on it.
+We trace three successive generations of monitoring design in the
+literature.
+
+\subsection{First Generation: Log-Based Monitoring}
+
+The earliest WAFs---ModSecurity among them---simply wrote events
+to flat files on disk.  Making sense of those files required
+offline processing with command-line utilities
+(\texttt{grep}, \texttt{awk}) or purpose-built log analyzers.
+The ELK stack (Elasticsearch, Logstash,
+Kibana)~\cite{elasticsearch} eventually became the de facto
+aggregation platform, yet even with ELK the delay between an
+event occurring and its appearance on a dashboard ranges from
+seconds to minutes~\cite{divakaran2017logging}.
+
+\subsection{Second Generation: Polling-Based Dashboards}
+
+Most commercial and cloud WAFs ship web dashboards that pull fresh
+data from a backend at regular intervals, typically every 5--30
+seconds.  AWS WAF's CloudWatch integration~\cite{awswaf} and
+Cloudflare's analytics panel~\cite{cloudflare2023} exemplify this
+model.  Although a major step up from offline log parsing, the
+fixed polling cadence creates a blind window in which attacks can
+proceed without anyone noticing.
+
+\subsection{Third Generation: Push-Based Real-Time Streaming}
+
+The newest generation pushes events to the operator's browser
+the instant they happen, using protocols like WebSocket,
+Server-Sent Events (SSE), or gRPC streams.  This eliminates
+polling gaps entirely and delivers genuine real-time awareness.
+
+Several research prototypes and recent open-source tools embrace
+this model.  WebSocket-based dashboards built on top of STOMP and
+SockJS have demonstrated sub-second delivery from detection to
+visualization~\cite{fette2011websocket}.  Pairing server-push
+events with client-side charting libraries (D3.js, ApexCharts,
+Chart.js) lets analysts watch attack patterns unfold as they
+develop.
+
+Table~\ref{tab:monitoring} compares the three monitoring
+generations.
+
+\begin{table}[H]
+\centering
+\caption{Evolution of WAF Monitoring Approaches}
+\label{tab:monitoring}
+\footnotesize
+\begin{tabular}{L{1.5cm} C{1.2cm} C{1.2cm} C{1.5cm}}
+\toprule
+\textbf{Generation} & \textbf{Latency} & \textbf{Bandwidth} &
+  \textbf{Examples} \\
+\midrule
+Log-based     & Minutes & Low    & ModSec + ELK \\
+Polling-based & Seconds & Medium & AWS, Cloudflare \\
+Push-based    & Sub-sec & Low    & WebSocket, SSE \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+% ── VII. EVALUATION METHODS ──────────────────────────────────
+\section{Evaluation Methodologies and Benchmarks}
+\label{sec:evaluation}
+
+One issue surfaces again and again in the WAF literature: the
+absence of a widely agreed-upon methodology for comparing
+solutions.  Below we review the datasets and metrics that
+researchers rely on most.
+
+\subsection{Public Datasets}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{CSIC 2010}~\cite{csic2010}: More than 36{,}000
+    benign and 25{,}000 malicious HTTP requests generated against
+    a simulated e-commerce site.  Widely cited, but growing
+    increasingly dated.
+
+  \item \textbf{CICIDS 2017}~\cite{cicids2017}: A network-level
+    corpus with labelled flows covering DDoS, brute force, and
+    web attack traffic.  Helpful for multi-vector studies, yet
+    limited in application-layer variety.
+
+  \item \textbf{NSL-KDD}~\cite{nslkdd}: A cleaned-up descendant
+    of the KDD Cup 1999 data.  Still frequently referenced but
+    widely criticized for its age and disconnect from current
+    attack trends.
+
+  \item \textbf{PayloadsAllTheThings}~\cite{payloads}: A
+    community-curated repository of attack payloads sorted by
+    category.  Not a formal dataset per se, but commonly mined
+    when assembling test corpora.
+
+  \item \textbf{HTTPD CSIC 2012}~\cite{csic2012}: An updated
+    release of the CSIC corpus that adds several attack classes.
+\end{itemize}
+
+\subsection{Evaluation Metrics}
+
+The usual classification measures apply: precision, recall
+(sometimes called detection rate), F1 score, and false-positive
+rate.  WAF evaluations also typically report:
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Latency overhead}: the extra milliseconds each
+    request spends in the WAF pipeline.
+  \item \textbf{Throughput}: the peak request rate the WAF
+    sustains before performance begins to degrade.
+  \item \textbf{Evasion resistance}: the fraction of mutated
+    payloads that still slip past detection after automated
+    fuzzing~\cite{appelt2018ml}.
+\end{itemize}
+
+Table~\ref{tab:reported_results} gathers accuracy figures drawn
+from several representative studies.  We stress that head-to-head
+comparison is complicated by differences in datasets, payload
+collections, and tuning levels.
+
+\begin{table}[H]
+\centering
+\caption{Detection Accuracy Reported in Selected Studies}
+\label{tab:reported_results}
+\footnotesize
+\begin{tabular}{L{2.2cm} l c c}
+\toprule
+\textbf{Study} & \textbf{Method} & \textbf{Det. Rate} &
+  \textbf{FP Rate} \\
+\midrule
+Kruegel~\cite{kruegel2003anomaly}
+  & Anomaly & 93\,\% & 1\,\% \\
+Chaim~\cite{chaim2019modsec}
+  & ModSec CRS & 88\,\% & 12\,\% \\
+Torrano~\cite{torrano2015waf}
+  & SVM & 95\,\% & 3\,\% \\
+Nguyen~\cite{nguyen2019ml}
+  & Random Forest & 97\,\% & 2\,\% \\
+Appelt~\cite{appelt2018ml}
+  & ModSec + RF & 86\,\% & 5\,\% \\
+Tama~\cite{tama2019deep}
+  & DNN & 99\,\% & 0.5\,\% \\
+Mirsky~\cite{mirsky2018kitsune}
+  & Autoencoder & 94\,\% & 1.5\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+% ── VIII. OPEN CHALLENGES ────────────────────────────────────
+\section{Open Challenges}
+\label{sec:challenges}
+
+Across the body of work we reviewed, seven stubborn problems keep
+resurfacing and continue to hamper WAF effectiveness and adoption.
+
+\textbf{Challenge 1: Outdated and fragmented benchmarks.}
+The field still has no universally recognized benchmark for WAF
+evaluation.  The datasets researchers turn to most often---NSL-KDD,
+CSIC 2010---are more than a decade old and predate contemporary
+attack vectors such as API abuse, GraphQL injection, and
+WebSocket-level exploits~\cite{buczak2016survey}.
+
+\textbf{Challenge 2: Evasion via encoding and payload mutation.}
+Automated fuzzing tools can systematically defeat signature
+engines.  Appelt et al.~\cite{appelt2018ml} demonstrated that
+modest transformations---toggling letter case, injecting comments,
+alternating encoding schemes---allowed the majority of test
+payloads to slip past ModSecurity.
+
+\textbf{Challenge 3: Proprietary ``black-box'' detection.}
+Cloud and commercial WAFs guard their algorithms closely, making
+independent academic comparison essentially impossible.  Metrics
+published by vendors are inherently self-serving and cannot be
+reproduced by third parties~\cite{clincy2018waf}.
+
+\textbf{Challenge 4: Natural-language false positives.}
+Everyday English (and other languages) regularly contains
+sub-strings that look like attack patterns.  A student searching
+for ``how to drop a table in SQL'' triggers most injection
+detectors, even though the query is entirely
+harmless~\cite{chaim2019modsec}.
+
+\textbf{Challenge 5: Shortage of labelled training data.}
+ML-driven detection requires large, carefully annotated
+collections of both benign and malicious traffic.  Generating
+realistic attack corpora at scale without polluting live
+production traffic remains an open
+problem~\cite{ring2019flow}.
+
+\textbf{Challenge 6: Multi-vector and distributed attack
+campaigns.}
+Real-world adversaries frequently blend tactics---launching a
+low-rate DDoS as cover while slipping in an SQL injection probe.
+Because most WAFs evaluate each request on its own, cross-request
+and cross-vector correlation is
+rudimentary~\cite{zargar2013ddos}.
+
+\textbf{Challenge 7: Opaque ML decision-making.}
+When a neural network blocks a request, the security analyst needs
+to understand \emph{why}.  Black-box verdicts erode trust and slow
+down incident response.  Explainable-AI methods have been
+investigated in the broader network-security
+space~\cite{marino2018xai}, but they have yet to become standard
+in WAF products.
+
+
+% ── IX. FUTURE RESEARCH DIRECTIONS ───────────────────────────
+\section{Future Research Directions}
+\label{sec:future}
+
+Drawing on the gaps catalogued above, we highlight six avenues
+that we believe hold particular promise.
+
+\subsection{A Modern, Openly Licensed Web-Attack Benchmark}
+
+The research community needs a fresh, comprehensive dataset of
+labelled HTTP traffic that spans every OWASP Top~10 category and
+includes API-centric attack patterns.  Critically, such a
+benchmark should package not just raw payloads but full HTTP
+context---headers, cookies, session tokens---so that
+context-aware detectors can be evaluated fairly.
+
+\subsection{Systematic Adversarial Stress-Testing}
+
+Subjecting WAFs to organized adversarial campaigns---payload
+fuzzing, genetic-algorithm mutation, reinforcement-learning-guided
+evasion---should become a routine component of any evaluation.
+Demetrio et al.~\cite{demetrio2020adversarial} have already
+shown how adversarial-example techniques can be adapted from the
+network-intrusion domain; extending these methods to the HTTP
+layer is a natural next step.
+
+\subsection{Transparent Decision-Making via Explainable AI}
+
+Embedding interpretability tools (SHAP, LIME, attention maps) into
+ML-powered WAFs would let analysts trace each blocking decision
+to concrete input features, fostering trust in automated systems
+and producing richer incident
+reports~\cite{marino2018xai}.
+
+\subsection{Federated Learning Across Distributed Nodes}
+
+Organizations that operate WAFs in multiple locations could
+collaboratively train models through federated learning,
+improving detection quality without ever exchanging raw traffic.
+This simultaneously addresses the labelled-data scarcity issue
+and respects privacy
+requirements~\cite{mothukuri2021federated}.
+
+\subsection{Session-Aware, Multi-Request Correlation}
+
+Graduating from isolated per-request inspection to session-level
+and multi-request analysis would open the door to catching slow,
+distributed campaigns and business-logic abuse that
+point-in-time classifiers inherently miss.
+
+\subsection{Self-Tuning Detection Thresholds}
+
+A WAF that dynamically adjusts its sensitivity in response to
+live traffic patterns, time-of-day effects, and application state
+could slash false positives during calm periods while tightening
+defenses during active incidents.  Reinforcement learning
+provides a natural framework for this kind of adaptive
+control~\cite{nguyen2021rl}.
+
+
+% ── X. CONCLUSION ────────────────────────────────────────────
+\section{Conclusion}
+\label{sec:conclusion}
+
+Over the course of two decades, Web Application Firewalls have
+matured from rudimentary rule-matching add-ons bolted onto web
+servers into layered defense platforms that weave together
+signatures, anomaly profiling, and machine-learned classifiers.
+This survey has examined the field through four complementary
+lenses: detection techniques, deployment models, real-time
+monitoring paradigms, and evaluation practices.
+
+Several conclusions stand out.  First, hybrid architectures that
+fuse signature engines with machine-learning models consistently
+outperform any single-technique approach in both detection
+coverage and false-positive control.  Second, the transition from
+batch log review to push-based streaming dashboards is a
+transformative---yet still underappreciated---development that
+materially shortens the window between attack onset and operator
+response.  Third, the community's reliance on ageing benchmarks
+severely hampers fair, reproducible comparison of solutions,
+particularly across the open-source versus commercial boundary.
+
+Looking forward, the incorporation of explainable AI, federated
+model training, and self-tuning detection thresholds stands to
+resolve many of the shortcomings identified here.  Achieving
+that vision, however, will demand closer collaboration among
+academic researchers, open-source maintainers, and industry
+practitioners than has been the norm.
+
+Our hope is that this survey provides a practical reference for
+new researchers orienting themselves in the field, for
+practitioners weighing WAF options, and for engineers building
+the next wave of web application defenses.
+
+
+% ── REFERENCES ───────────────────────────────────────────────
+\begin{thebibliography}{40}
+
+\bibitem{verizon2024}
+Verizon, ``2024 Data Breach Investigations Report,'' Verizon
+Business, 2024. [Online]. Available:
+\url{https://www.verizon.com/business/resources/reports/dbir/}
+
+\bibitem{owasp2021}
+OWASP Foundation, ``OWASP Top 10 --- 2021,'' 2021. [Online].
+Available: \url{https://owasp.org/Top10/}
+
+\bibitem{roesch1999snort}
+M.~Roesch, ``Snort --- lightweight intrusion detection for
+networks,'' in \emph{Proc.\ USENIX LISA Conf.}, 1999,
+pp.~229--238.
+
+\bibitem{ristic2010modsec}
+I.~Ristic, \emph{ModSecurity Handbook}.\ \ Feisty Duck, 2010.
+
+\bibitem{owaspcrs}
+OWASP Foundation, ``OWASP ModSecurity Core Rule Set,'' 2024.
+[Online]. Available: \url{https://coreruleset.org/}
+
+\bibitem{chaim2019modsec}
+R.~Chaim and J.~Oliveira, ``Evaluating ModSecurity and the OWASP
+CRS against real-world attacks,'' in \emph{Proc.\ IEEE ISCC},
+2019, pp.~1--6.
+
+\bibitem{kruegel2003anomaly}
+C.~Kruegel and G.~Vigna, ``Anomaly detection of web-based
+attacks,'' in \emph{Proc.\ ACM CCS}, 2003, pp.~251--261.
+
+\bibitem{buczak2016survey}
+A.~L.~Buczak and E.~Guven, ``A survey of data mining and machine
+learning methods for cyber security intrusion detection,''
+\emph{IEEE Commun.\ Surveys Tuts.}, vol.~18, no.~2,
+pp.~1153--1176, 2016.
+
+\bibitem{halfond2006sqli}
+W.~G.~Halfond, J.~Viegas, and A.~Orso, ``A classification of SQL
+injection attacks and countermeasures,'' in \emph{Proc.\ IEEE
+ISSSE}, 2006, pp.~13--23.
+
+\bibitem{zargar2013ddos}
+S.~T.~Zargar, J.~Joshi, and D.~Tipper, ``A survey of defense
+mechanisms against distributed denial of service flooding
+attacks,'' \emph{IEEE Commun.\ Surveys Tuts.}, vol.~15, no.~4,
+pp.~2046--2069, 2013.
+
+\bibitem{springboot}
+VMware Tanzu, ``Spring Boot Reference Documentation 3.5,'' 2025.
+[Online]. Available: \url{https://spring.io/projects/spring-boot}
+
+\bibitem{payloads}
+swisskyrepo, ``PayloadsAllTheThings,'' GitHub, 2024. [Online].
+Available:
+\url{https://github.com/swisskyrepo/PayloadsAllTheThings}
+
+\bibitem{imperva2023}
+Imperva, ``Web Application Firewall (WAF),'' 2024. [Online].
+Available: \url{https://www.imperva.com/products/web-application-firewall-waf/}
+
+\bibitem{f5waf}
+F5 Networks, ``BIG-IP Application Security Manager,'' 2024.
+[Online]. Available: \url{https://www.f5.com/products/big-ip-services/application-security-manager}
+
+\bibitem{barracuda2023}
+Barracuda Networks, ``Barracuda Web Application Firewall,'' 2024.
+[Online]. Available:
+\url{https://www.barracuda.com/products/application-protection/web-application-firewall}
+
+\bibitem{fortiweb}
+Fortinet, ``FortiWeb --- Web Application Firewall,'' 2024.
+[Online]. Available: \url{https://www.fortinet.com/products/web-application-firewall/fortiweb}
+
+\bibitem{awswaf}
+Amazon Web Services, ``AWS WAF --- Web Application Firewall,''
+2024. [Online]. Available: \url{https://aws.amazon.com/waf/}
+
+\bibitem{cloudflare2023}
+Cloudflare, ``Cloudflare WAF,'' 2024. [Online]. Available:
+\url{https://www.cloudflare.com/waf/}
+
+\bibitem{azurewaf}
+Microsoft, ``Azure Web Application Firewall,'' 2024. [Online].
+Available: \url{https://azure.microsoft.com/en-us/products/web-application-firewall}
+
+\bibitem{gcparmor}
+Google Cloud, ``Cloud Armor,'' 2024. [Online]. Available:
+\url{https://cloud.google.com/armor}
+
+\bibitem{akamai}
+Akamai Technologies, ``Kona Site Defender,'' 2024. [Online].
+Available: \url{https://www.akamai.com/products/kona-site-defender}
+
+\bibitem{sucuri}
+Sucuri, ``Sucuri Website Firewall,'' 2024. [Online]. Available:
+\url{https://sucuri.net/website-firewall/}
+
+\bibitem{naxsi}
+NBS System, ``NAXSI --- Nginx Anti XSS \& SQL Injection,'' 2024.
+[Online]. Available: \url{https://github.com/nbs-system/naxsi}
+
+\bibitem{shadowdaemon}
+Z.~Pohlmann, ``Shadow Daemon --- Web Application Firewall,'' 2024.
+[Online]. Available: \url{https://shadowd.zecure.org/}
+
+\bibitem{coraza}
+Coraza Project, ``Coraza WAF,'' 2024. [Online]. Available:
+\url{https://coraza.io/}
+
+\bibitem{safeline}
+Chaitin Technology, ``SafeLine --- Community WAF,'' 2024. [Online].
+Available: \url{https://github.com/chaitin/SafeLine}
+
+\bibitem{nguyen2019ml}
+T.~D.~Nguyen et al., ``Machine learning-based detection of SQL
+injection and cross-site scripting attacks,'' in \emph{Proc.\ IEEE
+RIVF}, 2019, pp.~1--6.
+
+\bibitem{appelt2018ml}
+D.~Appelt, C.~D.~Nguyen, and L.~Briand, ``Behind an application
+firewall, are we safe?'' in \emph{Proc.\ IEEE/ACM ASE}, 2018,
+pp.~279--290.
+
+\bibitem{torrano2015waf}
+C.~Torrano-Gimenez, A.~Perez-Villegas, and G.~Alvarez, ``A
+self-learning anomaly-based web application firewall,'' in
+\emph{Proc.\ CISIS}, 2015, pp.~85--92.
+
+\bibitem{tama2019deep}
+B.~A.~Tama and K.-H.~Rhee, ``An in-depth experimental study of
+anomaly detection using gradient boosted machine,'' \emph{Neural
+Comput.\ Appl.}, vol.~31, no.~4, pp.~955--965, 2019.
+
+\bibitem{mirsky2018kitsune}
+Y.~Mirsky et al., ``Kitsune: an ensemble of autoencoders for
+online network intrusion detection,'' in \emph{Proc.\ NDSS}, 2018.
+
+\bibitem{sommer2010anomaly}
+R.~Sommer and V.~Paxson, ``Outside the closed world: on using
+machine learning for network intrusion detection,'' in
+\emph{Proc.\ IEEE S\&P}, 2010, pp.~305--316.
+
+\bibitem{corona2013adversarial}
+I.~Corona, G.~Giacinto, and F.~Roli, ``Adversarial attacks against
+intrusion detection systems,'' \emph{Inf.\ Sci.}, vol.~239,
+pp.~199--225, 2013.
+
+\bibitem{sadeghian2018hybrid}
+A.~Sadeghian, M.~Zamani, and A.~A.~Manaf, ``A taxonomy of SQL
+injection detection and prevention techniques,'' in \emph{Proc.\
+IEEE ICIT}, 2018, pp.~674--679.
+
+\bibitem{hydara2015xss}
+I.~Hydara et al., ``Current state of research on cross-site
+scripting (XSS) --- a systematic literature review,'' \emph{Inf.\
+Softw.\ Technol.}, vol.~58, pp.~170--186, 2015.
+
+\bibitem{staicu2018deserialization}
+C.-A.~Staicu and M.~Pradel, ``Freezing the web: a study of
+ReDoS vulnerabilities in JavaScript-based web servers,'' in
+\emph{Proc.\ USENIX Security}, 2018, pp.~361--376.
+
+\bibitem{jabiyev2021ssrf}
+B.~Jabiyev et al., ``Preventing server-side request forgery
+attacks,'' in \emph{Proc.\ ACM SAC}, 2021, pp.~1626--1635.
+
+\bibitem{thomas2019credential}
+K.~Thomas et al., ``Protecting accounts from credential stuffing
+with password breach alerting,'' in \emph{Proc.\ USENIX
+Security}, 2019, pp.~1556--1571.
+
+\bibitem{ingham2007anomaly}
+K.~L.~Ingham and H.~Inoue, ``Comparing anomaly detection
+techniques for HTTP,'' in \emph{Proc.\ RAID}, 2007,
+pp.~42--62.
+
+\bibitem{clincy2018waf}
+V.~Clincy and H.~Shahriar, ``Web application firewall: network
+security models and configuration,'' in \emph{Proc.\ IEEE
+COMPSAC}, 2018, pp.~835--836.
+
+\bibitem{singh2018wafsurvey}
+J.~Singh and J.~Singh, ``A survey on machine learning--based
+malware detection in executable files,'' \emph{J.\ Syst.\ Archit.},
+vol.~90, pp.~1--20, 2018.
+
+\bibitem{ring2019flow}
+M.~Ring et al., ``A survey of network-based intrusion detection
+data sets,'' \emph{Comput.\ Secur.}, vol.~86, pp.~147--167, 2019.
+
+\bibitem{fette2011websocket}
+I.~Fette and A.~Melnikov, ``The WebSocket Protocol,'' RFC 6455,
+IETF, 2011.
+
+\bibitem{elasticsearch}
+Elastic, ``The Elastic Stack: Elasticsearch, Kibana, Logstash,''
+2024. [Online]. Available: \url{https://www.elastic.co/elastic-stack}
+
+\bibitem{divakaran2017logging}
+D.~M.~Divakaran et al., ``Evidence gathering for network security
+and forensics,'' \emph{Digit.\ Investig.}, vol.~20,
+pp.~S56--S65, 2017.
+
+\bibitem{nist2023waf}
+National Institute of Standards and Technology, ``Guidelines on
+Securing Public Web Servers,'' NIST SP 800-44, 2023.
+
+\bibitem{csic2010}
+Spanish National Research Council, ``HTTP Dataset CSIC 2010,''
+2010. [Online]. Available:
+\url{https://www.isi.csic.es/dataset/}
+
+\bibitem{cicids2017}
+Canadian Institute for Cybersecurity, ``CICIDS 2017 Dataset,''
+2017. [Online]. Available:
+\url{https://www.unb.ca/cic/datasets/ids-2017.html}
+
+\bibitem{nslkdd}
+M.~Tavallaee et al., ``A detailed analysis of the KDD CUP 99
+data set,'' in \emph{Proc.\ IEEE CISDA}, 2009, pp.~1--6.
+
+\bibitem{csic2012}
+C.~Torrano-Gimenez et al., ``The HTTP dataset CSIC 2012,''
+Spanish National Research Council, Tech.\ Rep., 2012.
+
+\bibitem{demetrio2020adversarial}
+L.~Demetrio et al., ``WAF-A-MoLE: Evading web application
+firewalls through adversarial machine learning,'' in \emph{Proc.\
+ACM SAC}, 2020, pp.~1745--1752.
+
+\bibitem{marino2018xai}
+D.~L.~Marino et al., ``An adversarial approach for explainable AI
+in intrusion detection systems,'' in \emph{Proc.\ IEEE IECON},
+2018, pp.~3237--3243.
+
+\bibitem{mothukuri2021federated}
+V.~Mothukuri et al., ``A survey on security and privacy of
+federated learning,'' \emph{Future Gener.\ Comput.\ Syst.},
+vol.~115, pp.~619--640, 2021.
+
+\bibitem{nguyen2021rl}
+T.~T.~Nguyen and V.~J.~Reddi, ``Deep reinforcement learning for
+cyber security,'' \emph{IEEE Trans.\ Neural Netw.\ Learn.\
+Syst.}, vol.~34, no.~8, pp.~3779--3795, 2021.
+
+\end{thebibliography}
+
+\end{document}

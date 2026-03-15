@@ -1,0 +1,16 @@
+[Unit]
+Description=LabMonitor Agent Watchdog
+After=network.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/labmonitor-agent-app
+ExecStart=/usr/bin/node /opt/labmonitor-agent-app/agent-watchdog.js
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

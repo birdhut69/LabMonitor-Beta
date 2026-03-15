@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src http: https: ws: wss:;">
+  <title>MCQ Test - LabMonitor</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      min-height: 100vh;
+      color: #e0e0e0;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    
+    /* Header */
+    .header {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 15px 25px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .header h1 {
+      font-size: 1.3rem;
+      font-weight: 600;
+      color: #fff;
+    }
+    
+    .timer {
+      background: linear-gradient(135deg, #e74c3c, #c0392b);
+      color: white;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 1.2rem;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .timer.warning {
+      animation: pulse 1s infinite;
+    }
+    
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    
+    .progress-info {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+    
+    .progress-text {
+      color: #aaa;
+      font-size: 0.9rem;
+    }
+    
+    /* Main Content */
+    .main-content {
+      flex: 1;
+      display: flex;
+      padding: 20px;
+      gap: 20px;
+      overflow: hidden;
+    }
+    
+    /* Question Navigator */
+    .question-nav {
+      width: 200px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      padding: 15px;
+      overflow-y: auto;
+    }
+    
+    .nav-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      color: #888;
+      margin-bottom: 15px;
+      letter-spacing: 1px;
+    }
+    
+    .nav-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    
+    .nav-btn {
+      width: 40px;
+      height: 40px;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.05);
+      color: #ccc;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+    
+    .nav-btn:hover {
+      border-color: #3498db;
+      background: rgba(52, 152, 219, 0.2);
+    }
+    
+    .nav-btn.current {
+      border-color: #3498db;
+      background: #3498db;
+      color: white;
+    }
+    
+    .nav-btn.answered {
+      border-color: #27ae60;
+      background: rgba(39, 174, 96, 0.3);
+      color: #27ae60;
+    }
+    
+    .nav-btn.flagged {
+      border-color: #f39c12;
+      background: rgba(243, 156, 18, 0.3);
+      color: #f39c12;
+    }
+    
+    /* Question Panel */
+    .question-panel {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      padding: 30px;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    
+    .question-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    
+    .question-number {
+      font-size: 0.9rem;
+      color: #3498db;
+      font-weight: 600;
+    }
+    
+    .question-points {
+      background: rgba(52, 152, 219, 0.2);
+      color: #3498db;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+    }
+    
+    .question-text {
+      font-size: 1.2rem;
+      line-height: 1.6;
+      color: #fff;
+      margin-bottom: 30px;
+    }
+    
+    .question-image {
+      max-width: 100%;
+      max-height: 300px;
+      margin-bottom: 20px;
+      border-radius: 8px;
+    }
+    
+    /* Options */
+    .options-container {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 30px;
+    }
+    
+    .option {
+      background: rgba(255, 255, 255, 0.05);
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 15px 20px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+    
+    .option:hover {
+      border-color: rgba(52, 152, 219, 0.5);
+      background: rgba(52, 152, 219, 0.1);
+    }
+    
+    .option.selected {
+      border-color: #3498db;
+      background: rgba(52, 152, 219, 0.2);
+    }
+    
+    .option-marker {
+      width: 28px;
+      height: 28px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    
+    .option.selected .option-marker {
+      background: #3498db;
+      border-color: #3498db;
+      color: white;
+    }
+    
+    .option-text {
+      flex: 1;
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+    
+    /* Navigation Buttons */
+    .question-navigation {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: auto;
+      padding-top: 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .nav-buttons {
+      display: flex;
+      gap: 10px;
+    }
+    
+    .btn {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: #e0e0e0;
+    }
+    
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, #3498db, #2980b9);
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4);
+    }
+    
+    .btn-success {
+      background: linear-gradient(135deg, #27ae60, #219653);
+      color: white;
+    }
+    
+    .btn-success:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(39, 174, 96, 0.4);
+    }
+    
+    .btn-warning {
+      background: rgba(243, 156, 18, 0.2);
+      color: #f39c12;
+      border: 1px solid #f39c12;
+    }
+    
+    .btn-warning:hover {
+      background: rgba(243, 156, 18, 0.3);
+    }
+    
+    /* Loading State */
+    .loading {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+    
+    .spinner {
+      width: 50px;
+      height: 50px;
+      border: 4px solid rgba(52, 152, 219, 0.3);
+      border-top-color: #3498db;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    .loading-text {
+      margin-top: 20px;
+      font-size: 1.1rem;
+      color: #888;
+    }
+    
+    /* Violation Warning */
+    .violation-warning {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: linear-gradient(135deg, #e74c3c, #c0392b);
+      color: white;
+      padding: 15px 25px;
+      border-radius: 10px;
+      display: none;
+      animation: slideIn 0.3s ease;
+      z-index: 1000;
+    }
+    
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    
+    /* Submit Modal */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    
+    .modal {
+      background: #1a1a2e;
+      border-radius: 16px;
+      padding: 30px;
+      max-width: 450px;
+      width: 90%;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .modal h2 {
+      color: #fff;
+      margin-bottom: 15px;
+    }
+    
+    .modal p {
+      color: #aaa;
+      margin-bottom: 25px;
+      line-height: 1.6;
+    }
+    
+    .modal-buttons {
+      display: flex;
+      gap: 15px;
+      justify-content: center;
+    }
+    
+    /* Results Panel - Google Forms Style */
+    .results-panel {
+      text-align: center;
+      padding: 30px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    
+    .results-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 12px;
+      padding: 30px;
+      margin-bottom: 25px;
+      color: white;
+    }
+    
+    .results-header h2 {
+      margin: 0 0 10px 0;
+      font-size: 1.4rem;
+      font-weight: 500;
+    }
+    
+    .results-score {
+      font-size: 4rem;
+      font-weight: bold;
+      margin-bottom: 5px;
+    }
+    
+    .results-score.pass {
+      color: #a8e6cf;
+    }
+    
+    .results-score.fail {
+      color: #ffb3b3;
+    }
+    
+    .results-status {
+      font-size: 1.5rem;
+      margin-bottom: 15px;
+    }
+    
+    .results-status.pass {
+      color: #a8e6cf;
+    }
+    
+    .results-status.fail {
+      color: #ffb3b3;
+    }
+    
+    .results-student-info {
+      font-size: 0.95rem;
+      opacity: 0.9;
+    }
+    
+    .results-summary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 15px;
+      margin-bottom: 25px;
+    }
+    
+    .summary-card {
+      background: rgba(255, 255, 255, 0.05);
+      padding: 20px 15px;
+      border-radius: 10px;
+      text-align: center;
+    }
+    
+    .summary-card-value {
+      font-size: 1.8rem;
+      font-weight: bold;
+      color: #3498db;
+    }
+    
+    .summary-card-value.correct { color: #27ae60; }
+    .summary-card-value.wrong { color: #e74c3c; }
+    .summary-card-value.unanswered { color: #f39c12; }
+    
+    .summary-card-label {
+      color: #888;
+      font-size: 0.85rem;
+      margin-top: 5px;
+    }
+    
+    /* Question Review Cards */
+    .review-container {
+      max-height: 60vh;
+      overflow-y: auto;
+      padding-right: 10px;
+    }
+    
+    .review-question {
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 15px;
+      text-align: left;
+      border-left: 4px solid #888;
+    }
+    
+    .review-question.correct {
+      border-left-color: #27ae60;
+      background: rgba(39, 174, 96, 0.05);
+    }
+    
+    .review-question.wrong {
+      border-left-color: #e74c3c;
+      background: rgba(231, 76, 60, 0.05);
+    }
+    
+    .review-question.unanswered {
+      border-left-color: #f39c12;
+      background: rgba(243, 156, 18, 0.05);
+    }
+    
+    .review-question-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    
+    .review-question-number {
+      font-weight: 600;
+      color: #aaa;
+      font-size: 0.9rem;
+    }
+    
+    .review-question-badge {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    
+    .review-question-badge.correct {
+      background: #27ae60;
+      color: white;
+    }
+    
+    .review-question-badge.wrong {
+      background: #e74c3c;
+      color: white;
+    }
+    
+    .review-question-badge.unanswered {
+      background: #f39c12;
+      color: white;
+    }
+    
+    .review-question-text {
+      font-size: 1.05rem;
+      margin-bottom: 15px;
+      line-height: 1.5;
+    }
+    
+    .review-question-image {
+      max-width: 100%;
+      max-height: 200px;
+      border-radius: 8px;
+      margin-bottom: 15px;
+    }
+    
+    .review-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    
+    .review-option {
+      display: flex;
+      align-items: center;
+      padding: 10px 15px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 2px solid transparent;
+    }
+    
+    .review-option.selected {
+      border-color: #3498db;
+      background: rgba(52, 152, 219, 0.1);
+    }
+    
+    .review-option.correct-answer {
+      border-color: #27ae60;
+      background: rgba(39, 174, 96, 0.15);
+    }
+    
+    .review-option.selected.wrong-answer {
+      border-color: #e74c3c;
+      background: rgba(231, 76, 60, 0.1);
+    }
+    
+    .review-option-marker {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 0.85rem;
+      margin-right: 12px;
+      flex-shrink: 0;
+    }
+    
+    .review-option.correct-answer .review-option-marker {
+      background: #27ae60;
+      color: white;
+    }
+    
+    .review-option.selected.wrong-answer .review-option-marker {
+      background: #e74c3c;
+      color: white;
+    }
+    
+    .review-option-text {
+      flex: 1;
+    }
+    
+    .review-option-icon {
+      margin-left: 10px;
+      font-size: 1.1rem;
+    }
+    
+    .review-explanation {
+      margin-top: 15px;
+      padding: 12px 15px;
+      background: rgba(52, 152, 219, 0.1);
+      border-radius: 8px;
+      border-left: 3px solid #3498db;
+    }
+    
+    .review-explanation-title {
+      font-weight: 600;
+      color: #3498db;
+      font-size: 0.85rem;
+      margin-bottom: 5px;
+    }
+    
+    .review-explanation-text {
+      font-size: 0.9rem;
+      color: #bbb;
+      line-height: 1.5;
+    }
+    
+    .review-points {
+      font-size: 0.85rem;
+      color: #888;
+      margin-top: 10px;
+    }
+    
+    .review-points span {
+      font-weight: 600;
+    }
+    
+    .results-actions {
+      display: flex;
+      gap: 15px;
+      justify-content: center;
+      margin-top: 20px;
+    }
+    
+    .review-toggle-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      color: white;
+      cursor: pointer;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .review-toggle-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+    
+    .review-toggle-btn.active {
+      background: #3498db;
+    }
+    
+    /* Disable text selection and context menu */
+    body {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      -khtml-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+    }
+    
+    /* Student Info Panel */
+    .student-info-panel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      padding: 20px;
+    }
+    
+    .student-info-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 40px;
+      max-width: 450px;
+      width: 100%;
+      text-align: center;
+    }
+    
+    .student-info-card h2 {
+      color: #fff;
+      margin-bottom: 10px;
+      font-size: 1.5rem;
+    }
+    
+    .student-info-card p {
+      color: #888;
+      margin-bottom: 30px;
+    }
+    
+    .student-info-form {
+      text-align: left;
+    }
+    
+    .form-group {
+      margin-bottom: 20px;
+    }
+    
+    .form-group label {
+      display: block;
+      color: #aaa;
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+    }
+    
+    .form-group input {
+      width: 100%;
+      padding: 12px 15px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 1rem;
+      outline: none;
+      transition: all 0.2s;
+    }
+    
+    .form-group input:focus {
+      border-color: #3498db;
+      background: rgba(52, 152, 219, 0.1);
+    }
+    
+    .form-group input::placeholder {
+      color: #666;
+    }
+    
+    /* Instructions Panel */
+    .instructions-panel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      padding: 20px;
+    }
+    
+    .instructions-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 40px;
+      max-width: 600px;
+      width: 100%;
+      text-align: center;
+    }
+    
+    .instructions-card h2 {
+      color: #fff;
+      margin-bottom: 25px;
+      font-size: 1.5rem;
+    }
+    
+    .test-info-summary {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 15px;
+      margin-bottom: 25px;
+      text-align: left;
+    }
+    
+    .info-item {
+      background: rgba(52, 152, 219, 0.1);
+      padding: 12px 15px;
+      border-radius: 8px;
+    }
+    
+    .info-label {
+      color: #888;
+      font-size: 0.85rem;
+      display: block;
+    }
+    
+    .info-value {
+      color: #3498db;
+      font-weight: 600;
+      font-size: 1rem;
+    }
+    
+    .instructions-content {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 20px;
+      text-align: left;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    
+    .instructions-content p {
+      color: #ccc;
+      line-height: 1.6;
+      margin: 0;
+    }
+    
+    .instructions-warnings {
+      text-align: left;
+      margin-bottom: 25px;
+    }
+    
+    .warning-item {
+      color: #f39c12;
+      padding: 8px 0;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <!-- Loading State -->
+  <div id="loadingState" class="loading">
+    <div class="spinner"></div>
+    <div class="loading-text">Loading test...</div>
+  </div>
+  
+  <!-- Test Container (hidden initially) -->
+  <div id="testContainer" style="display: none; flex-direction: column; height: 100vh;">
+    <!-- Header -->
+    <div class="header">
+      <h1 id="testTitle">MCQ Test</h1>
+      <div class="progress-info">
+        <span class="progress-text" id="progressText">Question 1 of 10</span>
+        <div class="timer" id="timer">
+          <span>⏱️</span>
+          <span id="timerText">30:00</span>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="main-content">
+      <!-- Question Navigator -->
+      <div class="question-nav">
+        <div class="nav-title">Questions</div>
+        <div class="nav-grid" id="navGrid">
+          <!-- Question navigation buttons will be generated here -->
+        </div>
+      </div>
+      
+      <!-- Question Panel -->
+      <div class="question-panel" id="questionPanel">
+        <!-- Question content will be loaded here -->
+      </div>
+    </div>
+  </div>
+  
+  <!-- Violation Warning -->
+  <div class="violation-warning" id="violationWarning">
+    ⚠️ <span id="violationText">Violation detected!</span>
+  </div>
+  
+  <!-- Submit Confirmation Modal -->
+  <div class="modal-overlay" id="submitModal">
+    <div class="modal">
+      <h2>Submit Test?</h2>
+      <p id="submitModalText">You have answered 8 out of 10 questions. Are you sure you want to submit?</p>
+      <div class="modal-buttons">
+        <button class="btn btn-secondary" onclick="closeSubmitModal()">Cancel</button>
+        <button class="btn btn-success" onclick="confirmSubmit()">Submit Test</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Results Panel (hidden initially) - Google Forms Style -->
+  <div id="resultsPanel" style="display: none;">
+    <div class="results-panel">
+      <!-- Header with score -->
+      <div class="results-header">
+        <h2 id="resultTestTitle">Test Completed</h2>
+        <div class="results-score" id="scoreText">85%</div>
+        <div class="results-status" id="statusText">Passed!</div>
+        <div class="results-student-info" id="resultStudentInfo"></div>
+      </div>
+      
+      <!-- Summary Cards -->
+      <div class="results-summary">
+        <div class="summary-card">
+          <div class="summary-card-value correct" id="correctCount">8</div>
+          <div class="summary-card-label">Correct</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-card-value wrong" id="wrongCount">2</div>
+          <div class="summary-card-label">Wrong</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-card-value unanswered" id="unansweredCount">0</div>
+          <div class="summary-card-label">Unanswered</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-card-value" id="timeSpentText">25:30</div>
+          <div class="summary-card-label">Time Spent</div>
+        </div>
+      </div>
+      
+      <!-- Toggle Button for Question Review -->
+      <div class="results-actions" style="margin-bottom: 20px;">
+        <button class="review-toggle-btn" id="toggleReviewBtn" onclick="toggleQuestionReview()">
+          📋 View Question Review
+        </button>
+      </div>
+      
+      <!-- Question-by-Question Review (Google Forms style) -->
+      <div id="questionReviewSection" style="display: none;">
+        <div class="review-container" id="reviewContainer">
+          <!-- Questions will be populated here -->
+        </div>
+      </div>
+      
+      <!-- Close Button -->
+      <div class="results-actions">
+        <button class="btn btn-primary" onclick="closeTest()">Close</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Student Info Panel (shown before test if required) -->
+  <div id="studentInfoPanel" style="display: none;">
+    <div class="student-info-panel">
+      <div class="student-info-card">
+        <h2>📝 Student Information</h2>
+        <p>Please enter your details before starting the test</p>
+        <div class="student-info-form">
+          <div class="form-group" id="nameGroup">
+            <label for="studentName">Full Name *</label>
+            <input type="text" id="studentName" placeholder="Enter your full name" required>
+          </div>
+          <div class="form-group" id="rollNumberGroup">
+            <label for="studentRollNumber">Roll Number *</label>
+            <input type="text" id="studentRollNumber" placeholder="Enter your roll number" required>
+          </div>
+          <div class="form-group" id="emailGroup">
+            <label for="studentEmail">Email *</label>
+            <input type="email" id="studentEmail" placeholder="Enter your email" required>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="submitStudentInfo()">Continue →</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Instructions Panel (shown before test if enabled) -->
+  <div id="instructionsPanel" style="display: none;">
+    <div class="instructions-panel">
+      <div class="instructions-card">
+        <h2>📋 Test Instructions</h2>
+        <div class="test-info-summary">
+          <div class="info-item">
+            <span class="info-label">Test:</span>
+            <span class="info-value" id="instructionsTestTitle">-</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Duration:</span>
+            <span class="info-value" id="instructionsDuration">-</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Questions:</span>
+            <span class="info-value" id="instructionsQuestions">-</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Passing Score:</span>
+            <span class="info-value" id="instructionsPassingScore">-</span>
+          </div>
+        </div>
+        <div class="instructions-content" id="instructionsContent">
+          <p>Read all instructions carefully before starting the test.</p>
+        </div>
+        <div class="instructions-warnings">
+          <div class="warning-item">⚠️ Do not switch to other applications during the test</div>
+          <div class="warning-item">⚠️ Timer will start as soon as you begin</div>
+          <div class="warning-item">⚠️ Your activity is being monitored</div>
+        </div>
+        <button class="btn btn-success" onclick="startTestFromInstructions()">Start Test →</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Test State
+    let testData = null;
+    let sessionData = null;
+    let questions = [];
+    let currentQuestionIndex = 0;
+    let answers = {};
+    let flaggedQuestions = new Set();
+    let timeRemaining = 0;
+    let timerInterval = null;
+    let violationCount = 0;
+    let testSettings = null;
+    let studentInfo = {};
+    
+    // Fisher-Yates shuffle (in-place, returns new array)
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+    
+    // Initialize when data received from main process
+    window.electronAPI.onMCQTestInit((data) => {
+      console.log('MCQ Test Init:', data);
+      testData = data;
+      loadTestData();
+    });
+    
+    window.electronAPI.onMCQViolation((data) => {
+      showViolationWarning(data.type);
+    });
+    
+    let loadTestRetries = 0;
+    const MAX_LOAD_RETRIES = 5;
+    const RETRY_DELAY_MS = 2000;
+
+    async function loadTestData() {
+      try {
+        // Get test data from backend (pass both deviceId and sessionId for reliable lookup)
+        const response = await window.electronAPI.mcqGetTest({
+          deviceId: testData.deviceId,
+          sessionId: testData.sessionId
+        });
+        
+        if (!response.success) {
+          // API error (auth failure, network error, etc.) — different from "no active test"
+          const errMsg = response.error || 'API request failed';
+          console.error('MCQ API error:', errMsg);
+          // Retry on transient errors (race condition: command may arrive before session is committed)
+          if (loadTestRetries < MAX_LOAD_RETRIES) {
+            loadTestRetries++;
+            console.log(`Retrying loadTestData (${loadTestRetries}/${MAX_LOAD_RETRIES}) in ${RETRY_DELAY_MS}ms...`);
+            setTimeout(loadTestData, RETRY_DELAY_MS);
+            return;
+          }
+          showError('Failed to load test: ' + errMsg);
+          return;
+        }
+
+        if (!response.hasActiveTest) {
+          // No active session found — may be a timing issue, retry a few times
+          if (loadTestRetries < MAX_LOAD_RETRIES) {
+            loadTestRetries++;
+            console.log(`No active test yet, retrying (${loadTestRetries}/${MAX_LOAD_RETRIES}) in ${RETRY_DELAY_MS}ms...`);
+            setTimeout(loadTestData, RETRY_DELAY_MS);
+            return;
+          }
+          showError('No active test found for this device');
+          return;
+        }
+        
+        // Reset retry counter on success
+        loadTestRetries = 0;
+
+        sessionData = response.session;
+        questions = response.test.questions;
+        testSettings = response.test.settings || {};
+        timeRemaining = response.session.timeRemaining || (testData.duration * 60);
+        
+        // Apply shuffle if enabled in test settings
+        // Questions are already ordered by backend via session.questionOrder,
+        // but we shuffle options client-side since backend doesn't shuffle them
+        if (testSettings.shuffleOptions) {
+          for (let i = 0; i < questions.length; i++) {
+            if (questions[i].options && questions[i].options.length > 1) {
+              questions[i].options = shuffleArray(questions[i].options);
+            }
+          }
+        }
+        
+        document.getElementById('loadingState').style.display = 'none';
+        
+        // Check if student info is required - always show if enabled
+        if (testSettings.requireStudentInfo?.enabled) {
+          showStudentInfoPanel();
+        } else {
+          // Always show student info panel for new tests to collect name, roll number, email
+          showStudentInfoPanel();
+        }
+        
+      } catch (error) {
+        console.error('Load test error:', error);
+        if (loadTestRetries < MAX_LOAD_RETRIES) {
+          loadTestRetries++;
+          console.log(`Load test exception, retrying (${loadTestRetries}/${MAX_LOAD_RETRIES}) in ${RETRY_DELAY_MS}ms...`);
+          setTimeout(loadTestData, RETRY_DELAY_MS);
+          return;
+        }
+        showError('Failed to load test: ' + error.message);
+      }
+    }
+    
+    function showStudentInfoPanel() {
+      document.getElementById('studentInfoPanel').style.display = 'block';
+      // All fields are now always visible in HTML
+    }
+    
+    async function submitStudentInfo() {
+      const name = document.getElementById('studentName').value.trim();
+      const rollNumber = document.getElementById('studentRollNumber').value.trim();
+      const email = document.getElementById('studentEmail').value.trim();
+      
+      if (!name) {
+        alert('Please enter your name');
+        return;
+      }
+      
+      if (!rollNumber) {
+        alert('Please enter your roll number');
+        return;
+      }
+      
+      if (!email) {
+        alert('Please enter your email');
+        return;
+      }
+      
+      // Validate email format
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        alert('Please enter a valid email address');
+        return;
+      }
+      
+      studentInfo = { name, rollNumber, email };
+      
+      // Save student info to session
+      try {
+        await window.electronAPI.mcqUpdateStudentInfo({
+          sessionId: sessionData._id,
+          studentInfo
+        });
+      } catch (error) {
+        console.error('Failed to save student info:', error);
+      }
+      
+      document.getElementById('studentInfoPanel').style.display = 'none';
+      
+      // Check if instructions should be shown
+      if (testSettings.showInstructions && testData.instructions) {
+        showInstructionsPanel({ 
+          title: testData.testTitle, 
+          instructions: testData.instructions,
+          settings: testSettings,
+          questions
+        });
+      } else {
+        await startTest();
+      }
+    }
+    
+    function showInstructionsPanel(test) {
+      document.getElementById('instructionsPanel').style.display = 'block';
+      document.getElementById('instructionsTestTitle').textContent = test.title || testData.testTitle;
+      document.getElementById('instructionsDuration').textContent = (testSettings.duration || testData.duration) + ' minutes';
+      document.getElementById('instructionsQuestions').textContent = questions.length;
+      document.getElementById('instructionsPassingScore').textContent = (testSettings.passingScore || 50) + '%';
+      
+      if (test.instructions) {
+        document.getElementById('instructionsContent').innerHTML = `<p>${escapeHtml(test.instructions)}</p>`;
+      }
+    }
+    
+    async function startTestFromInstructions() {
+      document.getElementById('instructionsPanel').style.display = 'none';
+      await startTest();
+    }
+    
+    async function startTest() {
+      try {
+        // Start the session
+        await window.electronAPI.mcqStartSession(sessionData._id);
+        
+        // Initialize UI
+        initializeUI();
+        
+        // Show test container
+        document.getElementById('testContainer').style.display = 'flex';
+        
+        // Start timer
+        startTimer();
+        
+        // Load first question
+        loadQuestion(0);
+        
+      } catch (error) {
+        console.error('Start test error:', error);
+        showError('Failed to start test: ' + error.message);
+      }
+    }
+    
+    async function loadTest() {
+      // Deprecated: Use loadTestData instead
+      await loadTestData();
+    }
+    
+    function initializeUI() {
+      document.getElementById('testTitle').textContent = testData.testTitle;
+      
+      // Generate navigation grid
+      const navGrid = document.getElementById('navGrid');
+      navGrid.innerHTML = '';
+      
+      for (let i = 0; i < questions.length; i++) {
+        const btn = document.createElement('button');
+        btn.className = 'nav-btn';
+        btn.textContent = i + 1;
+        btn.onclick = () => navigateToQuestion(i);
+        btn.id = `nav-btn-${i}`;
+        navGrid.appendChild(btn);
+      }
+    }
+    
+    function loadQuestion(index) {
+      currentQuestionIndex = index;
+      const question = questions[index];
+      
+      // Update progress text
+      document.getElementById('progressText').textContent = 
+        `Question ${index + 1} of ${questions.length}`;
+      
+      // Update navigation buttons
+      document.querySelectorAll('.nav-btn').forEach((btn, i) => {
+        btn.classList.remove('current');
+        if (answers[questions[i]._id]) {
+          btn.classList.add('answered');
+        }
+        if (flaggedQuestions.has(i)) {
+          btn.classList.add('flagged');
+        }
+      });
+      document.getElementById(`nav-btn-${index}`).classList.add('current');
+      
+      // Build question HTML
+      const panel = document.getElementById('questionPanel');
+      const optionLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+      const selectedOptions = answers[question._id] || [];
+      
+      let optionsHtml = question.options.map((opt, i) => {
+        const isSelected = selectedOptions.includes(opt.id);
+        return `
+          <div class="option ${isSelected ? 'selected' : ''}" 
+               onclick="selectOption('${question._id}', '${opt.id}', ${question.type === 'multiple'})">
+            <div class="option-marker">${optionLetters[i]}</div>
+            <div class="option-text">${escapeHtml(opt.text)}</div>
+          </div>
+        `;
+      }).join('');
+      
+      const isFlagged = flaggedQuestions.has(index);
+      
+      panel.innerHTML = `
+        <div class="question-header">
+          <span class="question-number">Question ${index + 1}</span>
+          <span class="question-points">${question.points || 1} point${(question.points || 1) !== 1 ? 's' : ''}</span>
+        </div>
+        ${question.imageUrl ? `<img class="question-image" src="${question.imageUrl}" alt="Question image">` : ''}
+        <div class="question-text">${escapeHtml(question.questionText)}</div>
+        ${question.type === 'multiple' ? '<div style="color: #888; margin-bottom: 15px; font-size: 0.9rem;">Select all that apply</div>' : ''}
+        <div class="options-container">
+          ${optionsHtml}
+        </div>
+        <div class="question-navigation">
+          <div class="nav-buttons">
+            ${index > 0 ? '<button class="btn btn-secondary" onclick="prevQuestion()">← Previous</button>' : '<div></div>'}
+            <button class="btn ${isFlagged ? 'btn-warning' : 'btn-secondary'}" onclick="toggleFlag()">
+              ${isFlagged ? '🚩 Flagged' : '🏳️ Flag for Review'}
+            </button>
+          </div>
+          <div class="nav-buttons">
+            ${index < questions.length - 1 
+              ? '<button class="btn btn-primary" onclick="nextQuestion()">Next →</button>'
+              : '<button class="btn btn-success" onclick="showSubmitModal()">Submit Test</button>'}
+          </div>
+        </div>
+      `;
+    }
+    
+    function selectOption(questionId, optionId, isMultiple) {
+      if (isMultiple) {
+        // Toggle option for multiple choice
+        if (!answers[questionId]) answers[questionId] = [];
+        const idx = answers[questionId].indexOf(optionId);
+        if (idx > -1) {
+          answers[questionId].splice(idx, 1);
+        } else {
+          answers[questionId].push(optionId);
+        }
+      } else {
+        // Single choice - replace
+        answers[questionId] = [optionId];
+      }
+      
+      // Save answer to backend
+      saveAnswer(questionId, answers[questionId]);
+      
+      // Reload question to update UI
+      loadQuestion(currentQuestionIndex);
+    }
+    
+    async function saveAnswer(questionId, selectedOptions) {
+      try {
+        await window.electronAPI.mcqSubmitAnswer({
+          sessionId: sessionData._id,
+          questionId,
+          selectedOptions
+        });
+      } catch (error) {
+        console.error('Save answer error:', error);
+      }
+    }
+    
+    function navigateToQuestion(index) {
+      loadQuestion(index);
+    }
+    
+    function prevQuestion() {
+      if (currentQuestionIndex > 0) {
+        loadQuestion(currentQuestionIndex - 1);
+      }
+    }
+    
+    function nextQuestion() {
+      if (currentQuestionIndex < questions.length - 1) {
+        loadQuestion(currentQuestionIndex + 1);
+      }
+    }
+    
+    function toggleFlag() {
+      if (flaggedQuestions.has(currentQuestionIndex)) {
+        flaggedQuestions.delete(currentQuestionIndex);
+      } else {
+        flaggedQuestions.add(currentQuestionIndex);
+      }
+      loadQuestion(currentQuestionIndex);
+    }
+    
+    function startTimer() {
+      updateTimerDisplay();
+      
+      timerInterval = setInterval(() => {
+        timeRemaining--;
+        updateTimerDisplay();
+        
+        if (timeRemaining <= 0) {
+          clearInterval(timerInterval);
+          autoSubmit();
+        }
+      }, 1000);
+    }
+    
+    function updateTimerDisplay() {
+      const minutes = Math.floor(timeRemaining / 60);
+      const seconds = timeRemaining % 60;
+      const timerText = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+      document.getElementById('timerText').textContent = timerText;
+      
+      // Warning when less than 5 minutes
+      if (timeRemaining < 300) {
+        document.getElementById('timer').classList.add('warning');
+      }
+    }
+    
+    function showSubmitModal() {
+      const answeredCount = Object.keys(answers).length;
+      document.getElementById('submitModalText').textContent = 
+        `You have answered ${answeredCount} out of ${questions.length} questions. Are you sure you want to submit?`;
+      document.getElementById('submitModal').style.display = 'flex';
+    }
+    
+    function closeSubmitModal() {
+      document.getElementById('submitModal').style.display = 'none';
+    }
+    
+    async function confirmSubmit() {
+      closeSubmitModal();
+      await submitTest();
+    }
+    
+    async function autoSubmit() {
+      alert('Time is up! Submitting your test...');
+      await submitTest();
+    }
+    
+    async function submitTest() {
+      try {
+        document.getElementById('testContainer').style.display = 'none';
+        document.getElementById('loadingState').style.display = 'flex';
+        document.querySelector('.loading-text').textContent = 'Submitting test...';
+        
+        const response = await window.electronAPI.mcqSubmitTest(sessionData._id);
+        
+        if (response.success) {
+          showResults(response.result);
+        } else {
+          showError('Failed to submit test: ' + (response.error || 'Unknown error'));
+        }
+      } catch (error) {
+        console.error('Submit error:', error);
+        showError('Failed to submit test: ' + error.message);
+      }
+    }
+    
+    let reviewData = null;
+    let reviewVisible = false;
+    
+    async function showResults(result) {
+      clearInterval(timerInterval);
+      
+      document.getElementById('loadingState').style.display = 'none';
+      document.getElementById('testContainer').style.display = 'none';
+      document.getElementById('resultsPanel').style.display = 'block';
+      
+      // Check if results should be shown based on test settings
+      const showResultsSetting = testSettings.showResults !== false;
+      
+      // Set test title
+      document.getElementById('resultTestTitle').textContent = testData.testTitle || 'Test Completed';
+      
+      if (!showResultsSetting) {
+        // Hide score details, just show submission confirmation
+        document.getElementById('scoreText').textContent = '✓';
+        document.getElementById('scoreText').className = 'results-score pass';
+        document.getElementById('statusText').textContent = 'Test Submitted Successfully';
+        document.getElementById('statusText').className = 'results-status pass';
+        document.getElementById('correctCount').textContent = '-';
+        document.getElementById('wrongCount').textContent = '-';
+        document.getElementById('unansweredCount').textContent = '-';
+        document.getElementById('timeSpentText').textContent = '-';
+        document.getElementById('toggleReviewBtn').style.display = 'none';
+        return;
+      }
+      
+      // Score and status
+      const scorePercent = Math.round(result.score?.percentage || 0);
+      document.getElementById('scoreText').textContent = scorePercent + '%';
+      document.getElementById('scoreText').className = 'results-score ' + (result.passed ? 'pass' : 'fail');
+      
+      document.getElementById('statusText').textContent = result.passed ? '✓ Passed!' : '✗ Failed';
+      document.getElementById('statusText').className = 'results-status ' + (result.passed ? 'pass' : 'fail');
+      
+      // Summary stats - use correct field names from backend
+      document.getElementById('correctCount').textContent = result.score?.correctCount || 0;
+      document.getElementById('wrongCount').textContent = result.score?.incorrectCount || 0;
+      document.getElementById('unansweredCount').textContent = result.score?.unansweredCount || 0;
+      
+      const minutes = Math.floor((result.timeSpent || 0) / 60);
+      const seconds = (result.timeSpent || 0) % 60;
+      document.getElementById('timeSpentText').textContent = 
+        `${minutes}:${seconds.toString().padStart(2, '0')}`;
+      
+      // Fetch detailed review data
+      await loadReviewData();
+    }
+    
+    async function loadReviewData() {
+      try {
+        const response = await window.electronAPI.mcqGetReview(sessionData._id);
+        
+        if (response.success) {
+          reviewData = response;
+          
+          // Update student info display
+          if (response.summary) {
+            const studentInfo = [];
+            if (response.summary.studentName && response.summary.studentName !== 'Unknown') {
+              studentInfo.push(response.summary.studentName);
+            }
+            if (response.summary.studentRollNumber) {
+              studentInfo.push(`Roll: ${response.summary.studentRollNumber}`);
+            }
+            document.getElementById('resultStudentInfo').textContent = studentInfo.join(' • ');
+          }
+          
+          // Check if review is allowed
+          if (response.summary?.showCorrectAnswers) {
+            document.getElementById('toggleReviewBtn').style.display = 'flex';
+          } else {
+            document.getElementById('toggleReviewBtn').style.display = 'none';
+          }
+        }
+      } catch (error) {
+        console.error('Failed to load review data:', error);
+      }
+    }
+    
+    function toggleQuestionReview() {
+      const section = document.getElementById('questionReviewSection');
+      const btn = document.getElementById('toggleReviewBtn');
+      
+      reviewVisible = !reviewVisible;
+      
+      if (reviewVisible) {
+        section.style.display = 'block';
+        btn.classList.add('active');
+        btn.innerHTML = '📋 Hide Question Review';
+        renderQuestionReview();
+      } else {
+        section.style.display = 'none';
+        btn.classList.remove('active');
+        btn.innerHTML = '📋 View Question Review';
+      }
+    }
+    
+    function renderQuestionReview() {
+      if (!reviewData || !reviewData.questions) return;
+      
+      const container = document.getElementById('reviewContainer');
+      const optionLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+      
+      container.innerHTML = reviewData.questions.map(q => {
+        const statusClass = !q.isAnswered ? 'unanswered' : (q.isCorrect ? 'correct' : 'wrong');
+        const badgeText = !q.isAnswered ? 'Unanswered' : (q.isCorrect ? 'Correct' : 'Wrong');
+        
+        const optionsHtml = q.options.map((opt, i) => {
+          let optClass = 'review-option';
+          let icon = '';
+          
+          if (opt.isSelected) {
+            optClass += ' selected';
+            if (opt.isCorrect === false) {
+              optClass += ' wrong-answer';
+              icon = '✗';
+            } else if (opt.isCorrect === true) {
+              icon = '✓';
+            }
+          }
+          
+          if (opt.isCorrect === true && !opt.isSelected) {
+            optClass += ' correct-answer';
+            icon = '✓';
+          }
+          
+          return `
+            <div class="${optClass}">
+              <div class="review-option-marker">${optionLetters[i]}</div>
+              <div class="review-option-text">${escapeHtml(opt.text)}</div>
+              ${icon ? `<div class="review-option-icon">${icon}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+        
+        const explanationHtml = q.explanation ? `
+          <div class="review-explanation">
+            <div class="review-explanation-title">💡 Explanation</div>
+            <div class="review-explanation-text">${escapeHtml(q.explanation)}</div>
+          </div>
+        ` : '';
+        
+        return `
+          <div class="review-question ${statusClass}">
+            <div class="review-question-header">
+              <span class="review-question-number">Question ${q.index}</span>
+              <span class="review-question-badge ${statusClass}">${badgeText}</span>
+            </div>
+            ${q.imageUrl ? `<img class="review-question-image" src="${q.imageUrl}" alt="Question image">` : ''}
+            <div class="review-question-text">${escapeHtml(q.questionText)}</div>
+            <div class="review-options">
+              ${optionsHtml}
+            </div>
+            ${explanationHtml}
+            <div class="review-points">
+              Points: <span>${q.pointsEarned}</span> / ${q.points}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+    
+    function showError(message) {
+      document.getElementById('loadingState').style.display = 'flex';
+      document.querySelector('.loading-text').textContent = message;
+      document.querySelector('.spinner').style.display = 'none';
+    }
+    
+    function showViolationWarning(type) {
+      violationCount++;
+      const warning = document.getElementById('violationWarning');
+      const violationMessages = {
+        'alt_tab': 'Alt+Tab blocked!',
+        'alt_f4': 'Alt+F4 blocked!',
+        'windows_key': 'Windows key blocked!',
+        'ctrl_alt_del': 'Ctrl+Alt+Del blocked!',
+        'task_manager': 'Task Manager blocked!',
+        'show_desktop': 'Show Desktop blocked!',
+        'file_explorer': 'File Explorer blocked!',
+        'run_dialog': 'Run dialog blocked!',
+        'task_view': 'Task View blocked!',
+        'window_unfocused': 'Please stay on the test window!',
+        'close_attempt': 'Cannot close during test!',
+        'cmd_tab': 'Cmd+Tab blocked!',
+        'cmd_q': 'Cmd+Q blocked!',
+        'spotlight': 'Spotlight blocked!'
+      };
+      
+      document.getElementById('violationText').textContent = 
+        violationMessages[type] || 'Violation detected!';
+      
+      warning.style.display = 'block';
+      setTimeout(() => {
+        warning.style.display = 'none';
+      }, 3000);
+    }
+    
+    function closeTest() {
+      window.close();
+    }
+    
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+    
+    // Prevent context menu
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+    
+    // Prevent keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      // Allow normal typing for text fields
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+        return;
+      }
+      
+      // Block Ctrl/Cmd combinations
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+      }
+      
+      // Block F keys
+      if (e.key.startsWith('F') && /^F\d+$/.test(e.key)) {
+        e.preventDefault();
+      }
+    });
+    
+    // Prevent copy/paste
+    document.addEventListener('copy', (e) => e.preventDefault());
+    document.addEventListener('cut', (e) => e.preventDefault());
+    document.addEventListener('paste', (e) => e.preventDefault());
+  </script>
+</body>
+</html>

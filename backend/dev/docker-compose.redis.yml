@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: labmonitor_redis
+    # No host port mapping to avoid collisions with local Redis instances; services use internal network
+
+  mongo:
+    image: mongo:6.0
+    container_name: labmonitor_mongo
+    # No host port mapping to avoid collisions with local MongoDB instances; services use internal network
+    volumes:
+      - mongo-data:/data/db
+
+  backend1:
+    build: ..
+    container_name: labmonitor_backend_1
+    environment:
+      - PORT=4000
+      - MONGODB_URI=mongodb://mongo:27017/labmonitor
+      - REDIS_URL=redis://redis:6379
+      - RUN_SFU_INTEGRATED=false
+    depends_on:
+      - mongo
+      - redis
+
+  backend2:
+    build: ..
+    container_name: labmonitor_backend_2
+    environment:
+      - PORT=4001
+      - MONGODB_URI=mongodb://mongo:27017/labmonitor
+      - REDIS_URL=redis://redis:6379
+      - RUN_SFU_INTEGRATED=false
+    depends_on:
+      - mongo
+      - redis
+
+volumes:
+  mongo-data:
+    driver: local

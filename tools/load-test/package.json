@@ -1,0 +1,20 @@
+{
+  "name": "load-test",
+  "version": "1.0.0",
+  "description": "",
+  "main": "agent_simulator.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "axios": "^1.9.0",
+    "_comment_security": "Run npm audit and update axios when security patches are available",
+    "eventsource": "^4.1.0",
+    "socket.io-client": "^4.8.3",
+    "yargs": "^18.0.0"
+  }
+}

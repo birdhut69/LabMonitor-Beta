@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Icywall LockStep</title>
+  <link rel="stylesheet" href="renderer.css">
+</head>
+<body>
+  <!-- ===== Splash Screen ===== -->
+  <div class="splash-screen" id="splash-screen">
+    <img class="splash-logo" src="lockstep-logo.png" alt="Icywall LockStep">
+    <div class="splash-title">ICYWALL</div>
+    <div class="splash-subtitle">LockStep Lab Manager</div>
+    <div class="splash-spinner"></div>
+    <div class="splash-status" id="splash-status">Initializing...</div>
+  </div>
+
+  <div class="app-shell">
+    <!-- ===== Sidebar ===== -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <img class="sidebar-brand-icon" src="lockstep-logo.png" alt="LockStep">
+          <span>LockStep</span>
+        </div>
+        <div class="sidebar-version" id="version-label">v1.0.0</div>
+      </div>
+      <nav class="nav-section">
+        <div class="nav-group-label">Monitor</div>
+        <div class="nav-item active" data-page="status">
+          <span class="nav-icon">📊</span> System Status
+        </div>
+        <div class="nav-item" data-page="dashboard">
+          <span class="nav-icon">🖥️</span> Dashboard
+        </div>
+        <div class="nav-item" data-page="logs">
+          <span class="nav-icon">📋</span> Logs
+        </div>
+        <div class="nav-group-label">Manage</div>
+        <div class="nav-item" data-page="agents">
+          <span class="nav-icon">📱</span> Agent Setup
+        </div>
+        <div class="nav-item" data-page="settings">
+          <span class="nav-icon">⚙️</span> Settings
+        </div>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="health-indicator">
+          <div class="health-dots">
+            <div class="health-dot" id="health-dot-api"></div>
+            <div class="health-dot" id="health-dot-sfu"></div>
+            <div class="health-dot" id="health-dot-db"></div>
+            <div class="health-dot" id="health-dot-redis"></div>
+            <div class="health-dot" id="health-dot-nginx"></div>
+          </div>
+          <div>
+            <div class="health-label" id="health-summary">Initializing...</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===== Main ===== -->
+    <div class="main-content">
+      <header class="topbar">
+        <span class="topbar-title" id="page-title">System Status</span>
+        <div class="topbar-status">
+          <span id="top-backend-chip" class="chip chip-stopped"><span class="chip-dot"></span>Backend</span>
+          <span id="top-sfu-chip" class="chip chip-stopped"><span class="chip-dot"></span>SFU</span>
+        </div>
+      </header>
+
+      <div class="content">
+        <!-- ========== STATUS PAGE ========== -->
+        <div id="page-status">
+          <!-- Network Info Banner -->
+          <div class="network-banner" id="network-banner">
+            <div class="network-info">
+              <div class="network-label">Dashboard URL for this lab</div>
+              <div class="network-url" id="network-url">http://—:4000</div>
+              <div class="network-url-sub" id="network-ip-info">LAN IP: detecting...</div>
+            </div>
+            <button class="copy-btn" id="btn-copy-url">
+              <span id="copy-btn-text">📋 Copy URL</span>
+            </button>
+          </div>
+
+          <!-- Admin Credentials (shown after first setup) -->
+          <div class="credentials-card hidden" id="credentials-card">
+            <div class="credentials-title">🔑 Admin Login Credentials</div>
+            <div class="credential-row">
+              <span class="credential-label">Username:</span>
+              <span class="credential-value" id="cred-username">admin</span>
+              <span class="credential-copy" data-copy="cred-username">copy</span>
+            </div>
+            <div class="credential-row">
+              <span class="credential-label">Password:</span>
+              <span class="credential-value" id="cred-password" data-masked="true">••••••</span>
+              <span class="credential-toggle" id="cred-password-toggle" title="Show/Hide password" style="cursor:pointer;user-select:none;font-size:14px;margin-left:4px;">👁️</span>
+              <span class="credential-copy" data-copy="cred-password">copy</span>
+            </div>
+            <div class="text-xs text-muted mt-8">⚠️ Change the default password after first login for security.</div>
+          </div>
+
+          <!-- Service Mode Banner -->
+          <div class="service-mode-banner hidden" id="service-mode-card">
+            <div class="service-mode-info">
+              <span class="service-mode-icon">🛡️</span>
+              <div class="service-mode-text">
+                <h4>Background Service Mode Active</h4>
+                <p>Services persist after app close, auto-start on boot, and auto-restart on crash.</p>
+              </div>
+            </div>
+            <button class="btn btn-sm btn-outline" id="btn-svc-banner-uninstall">Uninstall Services</button>
+          </div>
+
+          <div class="service-grid">
+            <!-- Backend card -->
+            <div class="card service-card" id="backend-card">
+              <div class="flex-between mb-8">
+                <span class="service-name">Backend API</span>
+                <span class="chip chip-stopped" id="backend-chip"><span class="chip-dot"></span><span class="chip-label">stopped</span></span>
+              </div>
+              <div class="service-detail" id="backend-port">Port: —</div>
+              <div class="service-detail" id="backend-pid">PID: —</div>
+              <div class="service-detail" id="backend-restarts">Restarts: 0</div>
+              <div class="btn-group mt-12">
+                <button class="btn btn-sm btn-outline" id="btn-restart-backend">Restart</button>
+              </div>
+            </div>
+
+            <!-- SFU card -->
+            <div class="card service-card" id="sfu-card">
+              <div class="flex-between mb-8">
+                <span class="service-name">SFU (Mediasoup)</span>
+                <span class="chip chip-stopped" id="sfu-chip"><span class="chip-dot"></span><span class="chip-label">stopped</span></span>
+              </div>
+              <div class="service-detail" id="sfu-port">Port: —</div>
+              <div class="service-detail" id="sfu-pid">PID: —</div>
+              <div class="service-detail" id="sfu-restarts">Restarts: 0</div>
+              <div class="btn-group mt-12">
+                <button class="btn btn-sm btn-outline" id="btn-restart-sfu">Restart</button>
+              </div>
+            </div>
+
+            <!-- MongoDB card -->
+            <div class="card service-card" id="mongo-card">
+              <div class="flex-between mb-8">
+                <span class="service-name">MongoDB</span>
+                <span class="chip chip-stopped" id="mongo-chip"><span class="chip-dot"></span><span class="chip-label">unknown</span></span>
+              </div>
+              <div class="service-detail" id="mongo-source">Source: —</div>
+              <div class="service-detail" id="mongo-port">Port: 27017</div>
+              <div class="service-detail" id="mongo-pid">PID: —</div>
+              <div class="btn-group mt-12">
+                <button class="btn btn-sm btn-outline" id="btn-mongo-start">Start</button>
+                <button class="btn btn-sm btn-outline" id="btn-mongo-stop" style="display:none;">Stop</button>
+              </div>
+            </div>
+
+            <div class="card service-card" id="redis-card">
+              <div class="flex-between mb-8">
+                <span class="service-name">Redis</span>
+                <span class="chip chip-stopped" id="redis-chip"><span class="chip-dot"></span><span class="chip-label">unknown</span></span>
+              </div>
+              <div class="service-detail" id="redis-source">Source: —</div>
+              <div class="service-detail" id="redis-port">Port: 6379</div>
+              <div class="service-detail" id="redis-pid">PID: —</div>
+              <div class="service-detail text-secondary" style="font-size: 11px;">Optional — enables multi-instance pub/sub</div>
+              <div class="btn-group mt-12">
+                <button class="btn btn-sm btn-outline" id="btn-redis-start">Start</button>
+                <button class="btn btn-sm btn-outline" id="btn-redis-stop" style="display:none;">Stop</button>
+              </div>
+            </div>
+
+            <div class="card service-card" id="nginx-card">
+              <div class="flex-between mb-8">
+                <span class="service-name">Nginx</span>
+                <span class="chip chip-stopped" id="nginx-chip"><span class="chip-dot"></span><span class="chip-label">unknown</span></span>
+              </div>
+              <div class="service-detail" id="nginx-source">Source: —</div>
+              <div class="service-detail" id="nginx-port">Port: 8080</div>
+              <div class="service-detail" id="nginx-pid">PID: —</div>
+              <div class="service-detail text-secondary" style="font-size: 11px;">Optional — reverse proxy, gzip, load balance</div>
+              <div class="btn-group mt-12">
+                <button class="btn btn-sm btn-outline" id="btn-nginx-start">Start</button>
+                <button class="btn btn-sm btn-outline" id="btn-nginx-stop" style="display:none;">Stop</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action buttons -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Controls</span>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-success" id="btn-start-all">▶ Start All</button>
+              <button class="btn btn-danger" id="btn-stop-all">⏹ Stop All</button>
+              <button class="btn btn-outline" id="btn-restart-all">🔄 Restart All</button>
+              <button class="btn btn-outline" id="btn-export-diag">📦 Export Diagnostics</button>
+              <button class="btn btn-outline" id="btn-open-dashboard">🌐 Open in Browser</button>
+              <button class="btn btn-primary hidden" id="btn-install-service">🛡️ Install as System Service</button>
+              <button class="btn btn-outline hidden" id="btn-uninstall-service">🗑️ Remove System Service</button>
+            </div>
+            <div id="service-install-note" class="hidden text-sm text-secondary mt-8">
+              💡 System Services keep the backend running even after closing this app, auto-start on boot, and auto-restart on crash.
+            </div>
+          </div>
+
+          <!-- System info -->
+          <div class="card" id="system-info-card">
+            <div class="card-header">
+              <span class="card-title">System Information</span>
+            </div>
+            <div id="system-info" class="text-sm text-secondary">Loading...</div>
+          </div>
+        </div>
+
+        <!-- ========== DASHBOARD PAGE ========== -->
+        <div id="page-dashboard" class="hidden">
+          <iframe id="dashboard-iframe" class="dashboard-frame" src="about:blank" allow="display-capture; autoplay; camera; microphone"></iframe>
+        </div>
+
+        <!-- ========== LOGS PAGE ========== -->
+        <div id="page-logs" class="hidden">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Service Logs</span>
+              <div class="btn-group">
+                <button class="btn btn-sm btn-outline" id="btn-export-logs">📥 Export</button>
+                <button class="btn btn-sm btn-outline" id="btn-refresh-logs">Refresh</button>
+                <select class="form-select" id="log-level-filter">
+                  <option value="">All Levels</option>
+                  <option value="error">Error</option>
+                  <option value="warn">Warning</option>
+                  <option value="info">Info</option>
+                  <option value="debug">Debug</option>
+                </select>
+              </div>
+            </div>
+            <div class="log-viewer" id="log-viewer"></div>
+          </div>
+        </div>
+
+        <!-- ========== AGENTS PAGE ========== -->
+        <div id="page-agents" class="hidden">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Agent Distribution</span>
+            </div>
+            <p class="text-sm text-secondary mb-12">
+              Share this QR code or URL with student machines to download and install the Icywall LockStep agent.
+            </p>
+            <div class="agent-layout">
+              <div class="qr-container">
+                <img id="qr-code" src="" alt="Loading QR...">
+                <div class="qr-url mt-12" id="agent-url">—</div>
+              </div>
+              <div>
+                <h4 class="mb-8">Available Installers</h4>
+                <ul class="installer-list" id="installer-list">
+                  <li class="installer-item text-secondary">Loading...</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== SETTINGS PAGE ========== -->
+        <div id="page-settings" class="hidden">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Configuration</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Lab Name</label>
+              <input class="form-input" id="setting-lab-name" placeholder="Main Lab">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Backend Port</label>
+              <input class="form-input" id="setting-backend-port" type="number" value="4000">
+            </div>
+            <div class="form-group">
+              <label class="form-label">SFU Port</label>
+              <input class="form-input" id="setting-sfu-port" type="number" value="4002">
+            </div>
+            <div class="form-group">
+              <label class="form-label">MongoDB URI</label>
+              <input class="form-input" id="setting-mongo-uri" value="mongodb://localhost:27017/labmonitor">
+            </div>
+            <div class="btn-group mt-16">
+              <button class="btn btn-primary" id="btn-save-settings">Save Settings</button>
+              <button class="btn btn-outline" id="btn-run-setup">Re-run Setup Wizard</button>
+              <button class="btn btn-outline" id="btn-reinstall-deps">📦 Reinstall Dependencies</button>
+            </div>
+          </div>
+
+          <!-- Auto-Start & Background -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Startup & Background</span>
+            </div>
+            <div class="toggle-row">
+              <input type="checkbox" class="toggle-switch" id="setting-auto-start">
+              <div>
+                <div class="toggle-label">Start on system login</div>
+                <div class="toggle-desc">App starts minimized to tray and keeps services running</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card hidden" id="deps-progress-card">
+            <div class="card-header">
+              <span class="card-title">Dependency Installation Progress</span>
+            </div>
+            <div id="deps-progress-log" class="text-sm text-secondary" style="max-height:200px;overflow-y:auto;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Confirmation Modal ===== -->
+  <div class="modal-overlay hidden" id="confirm-modal">
+    <div class="modal-dialog">
+      <div class="modal-title" id="confirm-title">Confirm</div>
+      <div class="modal-body" id="confirm-body">Are you sure?</div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="confirm-cancel">Cancel</button>
+        <button class="btn btn-primary" id="confirm-ok">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Toast Container ===== -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- ===== Setup Wizard Overlay ===== -->
+  <div class="wizard-overlay hidden" id="setup-wizard">
+    <div class="wizard-dialog">
+      <!-- Step 1: Prerequisites -->
+      <div id="wizard-step-1">
+        <img class="wizard-logo" src="lockstep-logo.png" alt="Icywall LockStep">
+        <div class="wizard-title">Welcome to LockStep</div>
+        <div class="wizard-subtitle">Let's check your system and set up the lab management server. This only takes a minute.</div>
+
+        <h4 class="mb-8">System Check</h4>
+        <ul class="check-list" id="prereq-list">
+          <li class="check-item"><span class="check-icon check-pending">⏳</span> Checking Node.js...</li>
+          <li class="check-item"><span class="check-icon check-pending">⏳</span> Checking npm...</li>
+          <li class="check-item"><span class="check-icon check-pending">⏳</span> Checking MongoDB...</li>
+          <li class="check-item"><span class="check-icon check-pending">⏳</span> Checking ports...</li>
+          <li class="check-item"><span class="check-icon check-pending">⏳</span> Detecting network...</li>
+        </ul>
+
+        <div id="install-guidance" class="hidden" style="margin-top:16px;padding:12px;background:#fff8e1;border-radius:8px;border:1px solid #ffe082;">
+          <h4 style="font-size:13px;margin-bottom:8px;color:#f57f17;">⚠️ Missing Prerequisites</h4>
+          <div id="guidance-content" class="text-sm"></div>
+        </div>
+
+        <div class="btn-group mt-16" style="justify-content:flex-end;">
+          <button class="btn btn-outline" id="wizard-recheck">🔄 Re-check</button>
+          <button class="btn btn-primary" id="wizard-next-1" disabled>Next →</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Configuration -->
+      <div id="wizard-step-2" class="hidden">
+        <div class="wizard-title">Configure Your Lab</div>
+        <div class="wizard-subtitle">These settings can be changed later from the Settings page.</div>
+
+        <div class="form-group">
+          <label class="form-label">Lab Name</label>
+          <input class="form-input" id="wizard-lab-name" value="Main Lab">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Backend Port</label>
+          <input class="form-input" id="wizard-backend-port" type="number" value="4000">
+        </div>
+        <div class="form-group">
+          <label class="form-label">SFU Port</label>
+          <input class="form-input" id="wizard-sfu-port" type="number" value="4002">
+        </div>
+        <div class="form-group">
+          <label class="form-label">MongoDB URI</label>
+          <input class="form-input" id="wizard-mongo-uri" value="mongodb://localhost:27017/labmonitor">
+          <div class="form-hint">Leave default if MongoDB is running locally.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">LAN IP Address</label>
+          <input class="form-input" id="wizard-lan-ip" readonly>
+          <div class="form-hint">Auto-detected. Students will connect to this address.</div>
+        </div>
+
+        <div class="btn-group mt-16" style="justify-content:flex-end;">
+          <button class="btn btn-outline" id="wizard-back-1">← Back</button>
+          <button class="btn btn-primary" id="wizard-finish">🚀 Start LockStep</button>
+        </div>
+      </div>
+
+      <!-- Step 3: Progress -->
+      <div id="wizard-step-3" class="hidden">
+        <div class="wizard-title">Setting Up LockStep...</div>
+        <div class="wizard-subtitle" id="wizard-progress-text">Preparing installation...</div>
+
+        <div class="progress-track">
+          <div class="progress-fill" id="wizard-progress-bar"></div>
+        </div>
+
+        <ul class="setup-stages" id="setup-stages">
+          <li class="stage-item" data-stage="check-npm">
+            <span class="stage-icon">⏳</span>
+            <span class="stage-label">Checking npm availability</span>
+            <span class="stage-status"></span>
+          </li>
+          <li class="stage-item" data-stage="backend-deps">
+            <span class="stage-icon">⏳</span>
+            <span class="stage-label">Installing backend dependencies</span>
+            <span class="stage-status"></span>
+          </li>
+          <li class="stage-item" data-stage="frontend-deps">
+            <span class="stage-icon">⏳</span>
+            <span class="stage-label">Installing frontend dependencies</span>
+            <span class="stage-status"></span>
+          </li>
+          <li class="stage-item" data-stage="frontend-build">
+            <span class="stage-icon">⏳</span>
+            <span class="stage-label">Building frontend dashboard</span>
+            <span class="stage-status"></span>
+          </li>
+          <li class="stage-item" data-stage="copy-dist">
+            <span class="stage-icon">⏳</span>
+            <span class="stage-label">Copying dashboard files</span>
+            <span class="stage-status"></span>
+          </li>
+          <li class="stage-item" data-stage="env-config">
+            <span class="stage-icon">⏳</span>
+            <span class="stage-label">Generating configuration</span>
+            <span class="stage-status"></span>
+          </li>
+          <li class="stage-item" data-stage="starting">
+            <span class="stage-icon">⏳</span>
+            <span class="stage-label">Starting services</span>
+            <span class="stage-status"></span>
+          </li>
+          <li class="stage-item" data-stage="seeding">
+            <span class="stage-icon">⏳</span>
+            <span class="stage-label">Creating admin user</span>
+            <span class="stage-status"></span>
+          </li>
+        </ul>
+
+        <div id="wizard-error-box" class="hidden" style="padding:12px;background:#fce4ec;border-radius:8px;margin-top:12px;font-size:13px;color:var(--error);">
+          <strong>Setup Error:</strong> <span id="wizard-error-msg"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+
+> labmonitor-backend@1.1.0 test
+> jest --runInBand --detectOpenHandles
+
+{"level":30,"time":"2026-03-12T19:36:28.271Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"SFU URL: replacing localhost with LAN IP 192.168.1.3 for remote agents"}
+{"level":30,"time":"2026-03-12T19:36:28.372Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"Published START_BROADCAST to 1 devices via WebSocket"}
+{"level":30,"time":"2026-03-12T19:36:28.374Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"Broadcast started: 0e7f485d-6635-4ca8-a941-fa2a15f1c001 by test@test.com for 1 devices"}
+{"level":40,"time":"2026-03-12T19:36:29.885Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"SFU not healthy (reason: sfu_unreachable), frontend should fallback to WS"}
+{"level":40,"time":"2026-03-12T19:36:33.677Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"⚠️  Environment validation skipped"}
+{"level":30,"time":"2026-03-12T19:36:33.783Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"NODE_ENV=test -> skipping sessionCleaner start"}
+{"level":30,"time":"2026-03-12T19:36:33.783Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"NODE_ENV=test -> skipping screenshot cleanup scheduler"}
+{"level":30,"time":"2026-03-12T19:36:33.804Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"Using Redis-backed session store (new client)"}
+{"level":30,"time":"2026-03-12T19:36:33.813Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"NODE_ENV=test -> skipping auto MongoDB connect (tests manage DB)"}
+{"level":30,"time":"2026-03-12T19:36:33.892Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"Email service initialized with SMTP"}
+{"level":30,"time":"2026-03-12T19:36:34.585Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"Billing routes disabled (set FEATURE_BILLING=true to enable)"}
+{"level":30,"time":"2026-03-12T19:36:34.626Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"🔌 Screenshot WebSocket Server started (max 500 connections)"}
+{"level":30,"time":"2026-03-12T19:36:34.642Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"NODE_ENV=test -> skipping Redis init and background workers"}
+{"level":30,"time":"2026-03-12T19:36:34.644Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"NODE_ENV=test -> skipping screenshot cleanup worker"}
+{"level":30,"time":"2026-03-12T19:36:34.649Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"Serving frontend SPA from /Users/abhayjadhav/crait studio/ICYWALL/8MARCH/labmonitor-backend-master copy 3-1/frontend/dist on backend port"}
+{"level":30,"time":"2026-03-12T19:36:35.513Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"SFU URL: replacing localhost with LAN IP 192.168.1.3 for remote agents"}
+{"level":30,"time":"2026-03-12T19:36:35.580Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"Published START_BROADCAST to 1 devices via WebSocket"}
+{"level":30,"time":"2026-03-12T19:36:35.583Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"Broadcast started: c251c3ca-53c8-4e24-a7c0-c33bfeb8326b by undefined for 1 devices"}
+{"level":40,"time":"2026-03-12T19:36:37.088Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"SFU not healthy (reason: sfu_unreachable), frontend should fallback to WS"}
+{"level":30,"time":"2026-03-12T19:36:37.108Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"SFU URL: replacing localhost with LAN IP 192.168.1.3 for remote agents"}
+{"level":30,"time":"2026-03-12T19:36:37.115Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"Published START_BROADCAST to 1 devices via WebSocket"}
+{"level":30,"time":"2026-03-12T19:36:37.115Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"Broadcast started: 3ec7c6bf-b823-460a-a90a-daf84cfeb391 by undefined for 1 devices"}
+{"level":40,"time":"2026-03-12T19:36:38.621Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"SFU not healthy (reason: sfu_unreachable), frontend should fallback to WS"}
+{"level":30,"time":"2026-03-12T19:36:39.878Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"SFU URL: replacing localhost with LAN IP 192.168.1.3 for remote agents"}
+{"level":30,"time":"2026-03-12T19:36:39.952Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"Published START_BROADCAST to 1 devices via WebSocket"}
+{"level":30,"time":"2026-03-12T19:36:39.953Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"Broadcast started: b6209d4e-24d2-4af2-9512-7719adb060ff by undefined for 1 devices"}
+{"level":40,"time":"2026-03-12T19:36:41.459Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"SFU not healthy (reason: sfu_unreachable), frontend should fallback to WS"}
+{"level":30,"time":"2026-03-12T19:36:41.492Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"SFU URL: replacing localhost with LAN IP 192.168.1.3 for remote agents"}
+{"level":30,"time":"2026-03-12T19:36:41.500Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"Published START_BROADCAST to 1 devices via WebSocket"}
+{"level":30,"time":"2026-03-12T19:36:41.500Z","pid":20061,"hostname":"Abhays-Laptop.local","msg":"Broadcast started: 9811dbad-82dd-4098-83ad-034f03419a02 by undefined for 1 devices"}

@@ -1,0 +1,28 @@
+{
+  "backendUrl": "http://127.0.0.1:4000",
+  "sfuUrl": "http://127.0.0.1:4002",
+  "labName": "Computer Lab",
+  "offlineMode": true,
+  "forceLanOnly": true,
+  "description": "LabMonitor Agent Backend Configuration — LAN-Only / Offline",
+  "quickSetup": [
+    "===== QUICK SETUP (LAN / Offline) =====",
+    "1. Find your backend server's LAN IP address",
+    "   - On macOS: System Settings > Network > Click network > View IP",
+    "   - On Windows: Open CMD, run 'ipconfig'",
+    "   - On Linux: run 'ip addr' or 'hostname -I'",
+    "2. Change 'backendUrl' to: http://SERVER_LAN_IP:4000",
+    "3. Change 'sfuUrl' to: http://SERVER_LAN_IP:4002",
+    "4. Save this file and restart the agent",
+    "",
+    "For auto-configuration: place config.json at %ProgramData%\\LabMonitor\\config.json",
+    "The agent will auto-detect the server from that file."
+  ],
+  "notes": [
+    "All communication happens over local network ONLY — no internet needed.",
+    "Use the server's LAN IP address (e.g., 192.168.1.100).",
+    "For DHCP: use hostname (e.g., http://ADMIN-PC:4000).",
+    "For static IP (recommended): http://192.168.1.100:4000",
+    "The installer generates this config automatically: C:\\labmonitor\\agent-config\\config.json"
+  ]
+}

@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teacher Broadcast - View Only</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #000;
+      color: #fff;
+      overflow: hidden;
+    }
+
+    #main-container {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: #000;
+    }
+
+    /* Top Bar */
+    #top-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 50px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 10;
+    }
+
+    #broadcast-indicator {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .live-dot {
+      width: 12px;
+      height: 12px;
+      background: #ff4444;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    #stats {
+      font-size: 14px;
+      color: #aaa;
+    }
+
+    /* Video Container - GPU ACCELERATED for smooth display */
+    #video-container {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      position: relative;
+      transform: translateZ(0);
+      will-change: contents;
+    }
+
+    #remote-video {
+      max-width: 100%;
+      max-height: 100%;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      /* GPU-accelerated rendering for sharp, smooth video */
+      image-rendering: high-quality;
+      -webkit-image-rendering: -webkit-optimize-contrast;
+      transform: translateZ(0);
+      will-change: contents;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+    }
+
+    #remote-image {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      z-index: 1;
+      image-rendering: high-quality;
+      -webkit-image-rendering: -webkit-optimize-contrast;
+      will-change: contents;
+      -webkit-transform: translateZ(0);
+      transform: translateZ(0);
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+    }
+
+    #bottom-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 56px;
+      background: linear-gradient(to top, rgba(0,0,0,0.9), rgba(0,0,0,0.4));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 20px;
+      z-index: 10;
+      opacity: 1;
+      transition: opacity 0.3s ease;
+    }
+
+    #main-container:hover #bottom-bar,
+    #bottom-bar:hover {
+      opacity: 1;
+    }
+
+    /* Show bottom bar always when chat is open */
+    #bottom-bar.always-show {
+      opacity: 1;
+    }
+
+    #broadcast-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .action-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 24px;
+      background: rgba(255,255,255,0.15);
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-backdrop-filter: blur(4px);
+      backdrop-filter: blur(4px);
+    }
+
+    .action-btn:hover {
+      background: rgba(255,255,255,0.3);
+      transform: translateY(-1px);
+    }
+
+    .action-btn.active {
+      background: rgba(255,193,7,0.8);
+      color: #000;
+    }
+
+    .action-icon { font-size: 18px; }
+    .action-label { font-size: 13px; font-weight: 500; }
+
+    .badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      background: #f44336;
+      color: #fff;
+      border-radius: 10px;
+      min-width: 18px;
+      height: 18px;
+      font-size: 11px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 4px;
+    }
+
+    /* Chat Panel */
+    .chat-panel {
+      position: absolute;
+      bottom: 60px;
+      right: 16px;
+      width: 340px;
+      max-height: 420px;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: slideUp 0.25s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .chat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: #1976d2;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .chat-close-btn {
+      background: none;
+      border: none;
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 50%;
+      transition: background 0.2s;
+    }
+
+    .chat-close-btn:hover {
+      background: rgba(255,255,255,0.2);
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 200px;
+      max-height: 300px;
+      background: #f5f5f5;
+    }
+
+    .chat-messages::-webkit-scrollbar { width: 5px; }
+    .chat-messages::-webkit-scrollbar-thumb { background: #bbb; border-radius: 3px; }
+
+    .chat-empty {
+      text-align: center;
+      color: #999;
+      padding: 40px 10px;
+      font-size: 13px;
+    }
+
+    .chat-msg {
+      max-width: 80%;
+      padding: 6px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .chat-msg.teacher {
+      align-self: flex-start;
+      background: #1976d2;
+      color: #fff;
+      border-bottom-left-radius: 4px;
+    }
+
+    .chat-msg.student-self {
+      align-self: flex-end;
+      background: #e3f2fd;
+      color: #1a1a1a;
+      border-bottom-right-radius: 4px;
+    }
+
+    .chat-msg.student-other {
+      align-self: flex-start;
+      background: #fff;
+      color: #1a1a1a;
+      border-bottom-left-radius: 4px;
+      border: 1px solid #e0e0e0;
+    }
+
+    .chat-msg .sender-name {
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 2px;
+      opacity: 0.8;
+    }
+
+    .chat-msg .msg-time {
+      font-size: 10px;
+      opacity: 0.5;
+      margin-top: 2px;
+      text-align: right;
+    }
+
+    .chat-input-area {
+      display: flex;
+      padding: 8px 10px;
+      gap: 8px;
+      border-top: 1px solid #e0e0e0;
+      background: #fff;
+    }
+
+    .chat-input-area input {
+      flex: 1;
+      padding: 8px 14px;
+      border: none;
+      border-radius: 20px;
+      background: #f0f0f0;
+      font-size: 13px;
+      outline: none;
+      font-family: inherit;
+      color: #1a1a1a;
+    }
+
+    .chat-input-area input::placeholder {
+      color: #999;
+    }
+
+    .chat-input-area input:focus {
+      background: #e8e8e8;
+      box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.3);
+    }
+
+    .send-btn {
+      width: 34px;
+      height: 34px;
+      border: none;
+      border-radius: 50%;
+      background: #1976d2;
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s;
+    }
+
+    .send-btn:hover { background: #1565c0; }
+    .send-btn:disabled { background: #bbb; cursor: default; }
+
+    /* Hand raise notification toast */
+    .hand-toast {
+      position: fixed;
+      top: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,193,7,0.95);
+      color: #000;
+      padding: 10px 24px;
+      border-radius: 24px;
+      font-size: 15px;
+      font-weight: 600;
+      z-index: 99999;
+      animation: fadeInOut 4s ease;
+      pointer-events: none;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+    }
+
+    @keyframes fadeInOut {
+      0% { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+      10% { opacity: 1; transform: translateX(-50%) translateY(0); }
+      80% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    /* Loading Screen */
+    #loading-screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+    }
+
+    .spinner {
+      border: 4px solid rgba(255,255,255,0.1);
+      border-top: 4px solid #667eea;
+      border-radius: 50%;
+      width: 60px;
+      height: 60px;
+      animation: spin 1s linear infinite;
+      margin-bottom: 20px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    #loading-text {
+      font-size: 18px;
+      color: #aaa;
+    }
+
+    /* Reconnection toast */
+    .reconnect-toast {
+      position: fixed;
+      top: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,87,34,0.95);
+      color: #fff;
+      padding: 10px 24px;
+      border-radius: 24px;
+      font-size: 14px;
+      font-weight: 600;
+      z-index: 99999;
+      pointer-events: none;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .reconnect-toast .reconnect-spinner {
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top: 2px solid #fff;
+      border-radius: 50%;
+      width: 16px;
+      height: 16px;
+      -webkit-animation: spin 1s linear infinite;
+      animation: spin 1s linear infinite;
+    }
+  </style>
+</head>
+<body>
+  <div id="main-container">
+    <!-- Top Bar -->
+    <div id="top-bar">
+      <div id="broadcast-indicator">
+        <div class="live-dot"></div>
+        <span style="font-weight: bold; font-size: 16px;">🔴 LIVE - Teacher Broadcast</span>
+      </div>
+      <div id="stats">
+        <span id="fps-display">0 FPS</span> • 
+        <span id="quality-display">Connecting...</span>
+      </div>
+    </div>
+
+    <!-- Video Container -->
+    <div id="video-container">
+      <video id="remote-video" autoplay playsinline></video>
+      <!-- Image fallback to render single-frame JPEGs from broadcast WS -->
+      <img id="remote-image" alt="Broadcast" />
+    </div>
+
+    <!-- Bottom Bar — Actions -->
+    <div id="bottom-bar">
+      <div id="broadcast-actions">
+        <button id="btn-raise-hand" class="action-btn" title="Raise Hand" onclick="toggleHandRaise()">
+          <span class="action-icon">✋</span>
+          <span class="action-label">Raise Hand</span>
+        </button>
+        <button id="btn-chat" class="action-btn" title="Chat" onclick="toggleChatPanel()">
+          <span class="action-icon">💬</span>
+          <span class="action-label">Chat</span>
+          <span id="chat-badge" class="badge" style="display:none;">0</span>
+        </button>
+      </div>
+      <p id="emergency-hint" style="display:none;"></p>
+    </div>
+
+    <!-- Chat Panel — Google Meet style slide-up -->
+    <div id="chat-panel" class="chat-panel" style="display:none;">
+      <div class="chat-header">
+        <span>💬 Live Chat</span>
+        <button class="chat-close-btn" onclick="toggleChatPanel()">✕</button>
+      </div>
+      <div id="chat-messages" class="chat-messages">
+        <div class="chat-empty">💬 No messages yet — say hi!</div>
+      </div>
+      <div class="chat-input-area">
+        <input type="text" id="chat-input" placeholder="Type /PIN to exit or chat here..." autocomplete="off" maxlength="500" />
+        <button id="btn-send-chat" class="send-btn" onclick="sendChatMessage()" title="Send message">➤</button>
+      </div>
+    </div>
+
+    <!-- Loading Screen -->
+    <div id="loading-screen">
+      <div class="spinner"></div>
+      <p id="loading-text">Connecting to broadcast...</p>
+      <p style="margin-top: 20px; font-size: 14px; color: #666;">
+        Waiting for teacher to start screen sharing...
+      </p>
+    </div>
+    <!-- Debug info (visible when troubleshooting) -->
+    <div id="debug-info" style="position: absolute; left: 10px; top: 60px; z-index: 20; background: rgba(0,0,0,0.6); color: #0f0; padding:8px; font-family:monospace; font-size:12px; border-radius:4px; max-width:320px; display:none;">
+      <div id="debug-last">No messages yet</div>
+      <div id="debug-size"></div>
+    </div>
+
+    <!-- Reconnection toast (hidden by default) -->
+    <div id="reconnect-toast" class="reconnect-toast" style="display:none;">
+      <div class="reconnect-spinner"></div>
+      <span id="reconnect-toast-text">Reconnecting...</span>
+    </div>
+  </div>
+
+  <!-- Socket.IO client for SFU connection -->
+  <script src="socket.io.min.js"></script>
+  <!-- Mediasoup client — esbuild browser IIFE bundle (sets window.mediasoupClient) -->
+  <script src="mediasoup-client.bundle.js"></script>
+  <script>
+    // Verify mediasoup-client loaded; try legacy CJS wrapper as fallback
+    if (typeof mediasoupClient === 'undefined' && typeof window.mediasoupClient === 'undefined') {
+      console.warn('⚠️ mediasoup-client.bundle.js did not load, trying legacy wrapper...');
+      var _msLegacy = document.createElement('script');
+      _msLegacy.src = 'mediasoup-client-wrapper.js';
+      _msLegacy.onerror = function() {
+        console.warn('⚠️ All mediasoup-client load paths failed — SFU mode unavailable, proxy fallback will be used');
+      };
+      document.head.appendChild(_msLegacy);
+    } else {
+      // Ensure it's on window for broadcast.js to find
+      if (typeof mediasoupClient !== 'undefined' && !window.mediasoupClient) {
+        window.mediasoupClient = mediasoupClient;
+      }
+      console.log('✅ mediasoup-client browser bundle loaded (Device:', typeof (window.mediasoupClient || mediasoupClient).Device, ')');
+    }
+  </script>
+  <script src="broadcast.js"></script>
+</body>
+</html>

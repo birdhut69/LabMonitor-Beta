@@ -1,0 +1,104 @@
+# ── Dependencies ──
+node_modules/
+
+# ── Environment / Secrets ──
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+
+# ── Private keys & certificates (never commit real keys) ──
+*.key
+*.pem
+backend/certs/
+!backend/certs/.gitkeep
+frontend/certs/
+
+# ── Build outputs ──
+frontend/dist/
+labmonitor-agent-app/dist/
+labmonitor-agent-app/out/
+labmonitor-agent-app/release/
+admin-master-app/release/
+admin-master-app/frontend-dist/
+release/
+production-deploy/release/
+backend/public/dist/
+
+# ── Logs ──
+logs/
+*.log
+backend/logs/
+nohup.out
+
+# ── Test / Coverage ──
+backend/coverage/
+coverage/
+
+# ── Runtime data ──
+backend/screenshots/
+backend/uploads/
+backend/mongodump-backup-*/
+labmonitor-agent-app/agent-tamper.signal
+
+# ── OS files ──
+.DS_Store
+Thumbs.db
+
+# ── IDE ──
+.vscode/
+.idea/
+
+# ── Audit artifacts ──
+*-audit.json
+*-audit-after-*.json
+frontend/eslint-output.json
+frontend-build.log
+
+# ── Misc ──
+*.tar.gz
+*.tgz
+backend/public/assets/
+*.bak
+*.bak2
+*.bak-*
+*.backup
+/tmp/
+labmonitor-agent-app/build/win/tshark/
+labmonitor-agent-app/main-fixed.js
+labmonitor-agent-app/node_modules_OLD/
+labmonitor-agent-app/*.bak
+
+# ── Archives & Presentations ──
+*.zip
+*.pptx
+*.ppt
+
+# ── Large binary / personal files ──
+*.pdf
+labmonitor-diagnostics-*/
+
+# ── Portable builds ──
+admin-master-app/portable/
+
+# ── Frontend dist in backend ──
+backend/frontend-dist/
+admin-master-app/frontend-dist/
+
+# ── Build logs (agent) ──
+labmonitor-agent-app/*.log
+
+# ── SFU Node Modules ──
+backend/sfu/node_modules/
+
+# ── Load test reports ──
+backend/load-test-report.json
+tools/load-test/sim.log
+tools/load-test/node_modules/
+tools/load-test/results-*/
+
+# ── Python artifacts ──
+*.pyc
+__pycache__/
+create_ppt.py

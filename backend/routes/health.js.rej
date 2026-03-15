@@ -1,0 +1,14 @@
+@@ -25,12 +25,11 @@
+ /**
+  * @route GET /health
+  * @desc Basic health check - always returns 200 OK
+  * @access Public
+  */
+ router.get('/health', (req, res) => {
++  const serverIps = _getServerIps();
+   res.status(200).json({
+     status: 'ok',
+     timestamp: new Date().toISOString(),
+     uptime: process.uptime(),
+-    service: 'lockstep-api'
+-    // serverIps moved to authenticated /api/server-info endpoint for security
