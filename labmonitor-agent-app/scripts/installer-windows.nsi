@@ -6,13 +6,15 @@
 
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
-!include "StrFunc.nsh"
-${StrContains}
-${StrRep}
+!include "WordFunc.nsh"
 
 ; Windows message constants for broadcasting PATH changes
-!define HWND_BROADCAST 0xFFFF
-!define WM_SETTINGCHANGE 0x001A
+!ifndef HWND_BROADCAST
+  !define HWND_BROADCAST 0xFFFF
+!endif
+!ifndef WM_SETTINGCHANGE
+  !define WM_SETTINGCHANGE 0x001A
+!endif
 
 ; ============================================================================
 ; customInit — runs in .onInit, BEFORE any files are extracted or overwritten.
@@ -131,7 +133,7 @@ ${StrRep}
   ; Add install directory to system PATH so `icywall-open` works from any terminal
   ; Read current PATH, append $INSTDIR if not already present
   ReadRegStr $0 HKLM "System\CurrentControlSet\Control\Session Manager\Environment" "Path"
-  ${StrContains} $1 "$INSTDIR" "$0"
+  ${StrStr} $1 "$0" "$INSTDIR"
   ${If} $1 == ""
     WriteRegExpandStr HKLM "System\CurrentControlSet\Control\Session Manager\Environment" "Path" "$0;$INSTDIR"
     ; Broadcast WM_SETTINGCHANGE so running processes pick up the new PATH
@@ -266,8 +268,8 @@ ${StrRep}
   ; Remove icywall-open PATH entry — strip $INSTDIR from system PATH
   ReadRegStr $0 HKLM "System\CurrentControlSet\Control\Session Manager\Environment" "Path"
   ; Remove ";$INSTDIR" or "$INSTDIR;" from PATH (handles both positions)
-  ${StrRep} $1 "$0" ";$INSTDIR" ""
-  ${StrRep} $2 "$1" "$INSTDIR;" ""
+  ${un.StrRep} $1 "$0" ";$INSTDIR" ""
+  ${un.StrRep} $2 "$1" "$INSTDIR;" ""
   WriteRegExpandStr HKLM "System\CurrentControlSet\Control\Session Manager\Environment" "Path" "$2"
   SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=1000
 
